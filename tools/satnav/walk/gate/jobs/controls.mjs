@@ -1,4 +1,5 @@
 import {createGateHandoff} from '../handoff.mjs';
+import {createGateLog} from './observations.mjs';
 import {pilot} from '../pilot/plan.mjs';
 import {replayGateChecks} from '../pilot/replay.mjs';
 
@@ -6,8 +7,12 @@ const roadURL = new URL('../pilot/road.json', import.meta.url);
 const sourceId = 'satnav-saved-road';
 const metres = value => Math.round(value) + ' m';
 
-export function mountGateControls({api, compass, message, start, mode, render}) {
+export function mountGateControls({api, compass, message, start, mode, render, isActive}) {
   let imported = null, plan = pilot, gate = null, coordinates = [];
+  const panel = document.getElementById('satnav-compact');
+  const log = createGateLog(window.__GRIDATLAS_ATLAS__.generation, navigator.userAgent, navigator.platform);
+  panel.satnavGateLog = log;
+  let startedAt = 0;
   const jobOption = new Option('', 'job');
   const isJob = () => mode.value === 'job' && imported !== null;
   const endpoints = ['from', 'to'].map(id => {
@@ -30,7 +35,11 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
   const findings = document.createElement('output');
   findings.setAttribute('aria-live', 'polite');
   actions.append(context, manual, replay, findings);
-  message.after(actions);
+  const switchNote = document.createElement('p');
+  switchNote.id = 'satnav-gate-switch';
+  switchNote.setAttribute('role', 'status');
+  switchNote.hidden = true;
+  message.after(switchNote, actions);
   const selected = () => mode.value === 'gate' || isJob();
 
   let revision = 0, roadStatus = 'idle', savedRoad = null, geometry = null, map = null, framePending = false;
@@ -47,7 +56,18 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
     const bounds = [plan.roadStart, plan.gate.roadside, plan.gate.fieldSide, ...(geometry?.coordinates ?? []), ...coordinates].reduce(([sw, ne], [x, y]) =>
       [[Math.min(sw[0], x), Math.min(sw[1], y)], [Math.max(ne[0], x), Math.max(ne[1], y)]],
       [[180, 90], [-180, -90]]);
-    map.fitBounds(bounds, {padding:55, maxZoom:17, duration:0});
+    let padding = 55;
+    if (isJob()) {
+      const canvas = map.getCanvas().getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      const header = document.getElementById('gridatlas-menu-bar')?.getBoundingClientRect();
+      const left = Math.ceil(panelBox.right - canvas.left) + 12;
+      const top = Math.max(16, Math.ceil((header?.bottom ?? canvas.top) - canvas.top) + 12);
+      if (canvas.width - left > 64 && canvas.height - top > 90) {
+        padding = {left, top, right:16, bottom:55};
+      }
+    }
+    map.fitBounds(bounds, {padding, maxZoom:17, duration:0});
   }
   function draw() {
     if (!map?.getLayer('l-sat')) return;
@@ -87,7 +107,14 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
     draw();
     render();
   }
+  function begin(action = 'start-walk') {
+    gate?.restart();
+    startedAt = Date.now();
+    if (selected()) log.start(plan, geometry, action);
+  }
   function select() {
+    log.stop('changed plan or mode');
+    switchNote.hidden = true;
     revision++;
     plan = isJob() ? imported.plan : pilot;
     gate = isJob() ? imported.model : createGateHandoff(plan, api.maths, compass);
@@ -106,6 +133,7 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
     if (!selected()) return;
     roadStatus = isJob() ? (imported.warning ? 'unavailable' : 'ready') : 'loading';
     geometry = isJob() ? imported.geometry : null;
+    if (isActive()) begin('select-guidance');
     api.replacePlan(coordinates);
     framePlan();
     draw();
@@ -126,12 +154,27 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
   }
   manual.onclick = () => {
     if (!selected()) return;
+    const action = start.hidden ? 'start-field-leg' : 'start-on-foot';
     if (!start.hidden) start.click();
-    if (start.hidden && gate.startField()) render();
+    if (start.hidden) {
+      log.append(action, {source:'manual'});
+      if (gate.startField()) render();
+    }
   };
   function describe(active, stopped) {
-    const result = gate.locate(active ? api.getFix() : null);
+    let fix = active ? api.getFix() : null;
+    if (fix && fix.timestampMs < startedAt) fix = null;
+    const result = gate.locate(fix);
+    if (active) log.observe(fix, result, plan.assetName);
     const onRoad = result.leg === 'road';
+    if (!active || onRoad || !isJob()) switchNote.hidden = true;
+    else if (switchNote.hidden) {
+      const automatic = result.enteredBy === 'crossing';
+      const when = new Date(automatic && fix ? fix.timestampMs : Date.now());
+      const clock = when.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+      switchNote.textContent = (automatic ? 'Automatic switch' : 'Manual field start') + ' · ' + clock + ' · ' + plan.gate.name;
+      switchNote.hidden = false;
+    }
     const offer = onRoad && result.agreed && !result.locked &&
       (!active || result.nearby || roadStatus === 'unavailable');
     replay.hidden = isJob() || active || roadStatus !== 'ready';
@@ -162,5 +205,17 @@ export function mountGateControls({api, compass, message, start, mode, render}) 
     if (isJob() && plan.synthetic) parts.push('Fictional job');
     return parts.join(' · ');
   }
-  return {selected, select, useJob, matchesPlan, attachMap, describe, restart: () => gate?.restart()};
+  document.addEventListener('visibilitychange', () => {
+    log.append(document.hidden ? 'page-hidden' : 'page-visible', {source:'browser', guidance:message.textContent});
+  });
+  document.addEventListener('click', event => {
+    const control = event.target.closest?.('#satnav-compact button, #satnav-compact summary, #gridatlas-dash-toggle, #fs-curtain input[data-layer-id]');
+    if (!control || [start, manual].includes(control)) return;
+    log.append('tap', {source:'manual', control:control.id || control.dataset.layerId || control.textContent.trim().slice(0,80)});
+  }, true);
+  function end(reason) {
+    log.stop(reason);
+    gate?.restart();
+  }
+  return {selected, select, useJob, matchesPlan, attachMap, describe, begin, end};
 }

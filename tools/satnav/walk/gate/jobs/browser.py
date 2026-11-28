@@ -21,7 +21,7 @@ JOB = json.loads((HERE / 'south-meadow-fictional.json').read_text())
 
 def load(page, doc):
     layout = page.locator('#satnav-layout')
-    if not layout.get_attribute('open') == '':
+    if layout.get_attribute('open') is None:
         layout.locator('summary').tap()
     with page.expect_file_chooser() as opened:
         layout.get_by_role('button', name='Import layout or job').tap()
@@ -66,6 +66,10 @@ def check(browser, width, height, url):
         assert all(a['at'] != b['at'] for a, b in zip(initial, new_pins))
         new_road = page.evaluate(saved_road)
         assert new_road != previous_road and new_road[0]['geometry'] == JOB['savedRoad']['response']['routes'][0]['geometry']
+        assert page.evaluate('''at => {
+          const m=window.__GRIDATLAS_V9_MAP__, el=m.getCanvas(), r=el.getBoundingClientRect(), px=m.project(at);
+          return document.elementFromPoint(px.x + r.left, px.y + r.top) === el;
+        }''', JOB['gate']['centre'])
         expect(page.get_by_role('button', name='Replay gate checks')).to_be_hidden()
         invalid = deepcopy(JOB)
         del invalid['gate']['widthM']
@@ -99,6 +103,14 @@ def check(browser, width, height, url):
         stop.tap()
         start.tap()
         emit(0, 12)
+        emit(0, 0)
+        page.evaluate('''() => {
+          for (const hidden of [true, false]) {
+            Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
+            document.dispatchEvent(new Event('visibilitychange'));
+          }
+          delete document.hidden;
+        }''')
         emit(0, 0, age=20000)
         emit(0, -13)
         expect(guide).to_contain_text('Road · Meadow Gate')
@@ -107,6 +119,7 @@ def check(browser, width, height, url):
         emit(0, -13)
         expect(guide).to_contain_text('Field · Straight line · Willow turn')
         expect(page.locator('#satnav-to .satnav-job-name')).to_have_text('Meadow pump')
+        expect(page.locator('#satnav-gate-switch')).to_contain_text('Automatic switch')
         emit(0, -30)
         expect(guide).to_contain_text('Meadow pump')
         stop.tap()
@@ -123,12 +136,38 @@ def check(browser, width, height, url):
             manual.tap()
             emit(0, -13)
             expect(guide).to_contain_text('Field · Straight line · Willow turn')
+            expect(page.locator('#satnav-gate-switch')).to_contain_text('Manual field start')
             stop.tap()
+        survey = page.locator('#satnav-survey')
+        survey.locator('summary').tap()
+        survey.locator('[data-device]').fill('Replay handset')
+        survey.locator('[data-browser]').fill('Replay engine')
+        with page.expect_download() as exported:
+            survey.get_by_role('button', name='Export GeoJSON').tap()
+        evidence = json.loads(exported.value.path().read_bytes())['gateEvidence']
+        assert evidence['generation'] == page.evaluate('window.__GRIDATLAS_ATLAS__.generation')
+        assert evidence['device'] == 'Replay handset' and evidence['safariVersion'] == 'Replay engine'
+        assert evidence['planned'][0]['gate']['widthM'] == 12
+        assert evidence['planned'][0]['savedRoad'] == new_road[0]['geometry']
+        assert len(evidence['walks']) == 6 and not evidence['truncated']
+        switches = [[e['source'] for e in walk['events'] if e['event'] == 'field-switch'] for walk in evidence['walks']]
+        assert switches == [[], [], ['automatic'], [], ['manual'], ['manual']], switches
+        resumed = next(e for e in evidence['walks'][2]['events'] if e['event'] == 'page-visible')
+        assert 'Road · Meadow Gate' in resumed['guidance'] and 'fresh GPS' in resumed['guidance']
+        observations = [e for e in evidence['walks'][0]['events'] if e['event'] == 'observation' and e['measured']]
+        assert len(observations) == 3
+        assert all(e['leg'] == 'road' and e['target'] == 'Meadow Gate' and e['accuracyM'] == 3 for e in observations)
+        assert round(observations[1]['roadRemainingM']) == 0 and round(observations[1]['entranceDistanceM']) == 8
+        assert observations[1]['gapMs'] == observations[1]['fixTimeMs'] - observations[0]['fixTimeMs']
+        assert evidence['planned'][0]['gate']['centre'] != observations[1]['measured']
+        assert all(walk['events'][-1]['event'] == 'end' for walk in evidence['walks'])
+        for walk in evidence['walks'][-2:]:
+            assert any(e['event'] == 'start-on-foot' and e['source'] == 'manual' for e in walk['events'])
         records = page.evaluate('window.__lineGpsTest.records')
         assert records['starts'] == records['stops'] and len(records['starts']) == 6
-        assert not any(method != 'GET' or 'Meadow' in path or 'south-opening' in path or 'local-entrance' in path
+        assert not any(method != 'GET' or 'Meadow' in path or 'south-opening' in path or 'local-entrance.json' in path
                        for method, path in requests)
-        print(f'{browser.browser_type.name} {width}×{height}: opposite-side import, cancel, named targets, both distances, three gate cases, stale GPS, restart and field fallback passed', flush=True)
+        print(f'{browser.browser_type.name} {width}×{height}: opposite-side import, cancel, named targets, both distances, three gate cases, stale GPS, restart, field fallback and exported switch evidence passed', flush=True)
 
 
 if __name__ == '__main__':

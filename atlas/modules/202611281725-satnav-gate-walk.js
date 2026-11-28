@@ -32,7 +32,8 @@ void async function () {
       #satnav-gate-actions output:not(:empty){display:block;padding:4px 0}
       #satnav-compact .satnav-job-name{display:none}
       #satnav-compact .satnav-job-endpoint[aria-pressed=false] span{display:none}
-      #satnav-compact .satnav-job-endpoint[aria-pressed=false] .satnav-job-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #satnav-compact .satnav-job-endpoint[aria-pressed=false] .satnav-job-name{display:inline-block;max-width:calc(100% - 46px);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #satnav-gate-switch{margin:0;padding:4px 7px;background:#081820ed;color:#b2faf7;font-size:12px}
       #satnav-walk-source a{color:#8bf7f7}
     `;
     document.head.append(css);
@@ -58,7 +59,7 @@ void async function () {
     let routerPromise = null, key = '', request = 0, routeState = 'none', geometry = null, follow = null;
     let routeMap = null, drawn = null, arrived = false;
 
-    const gate = mountGateControls({api, compass, message, start, mode, render});
+    const gate = mountGateControls({api, compass, message, start, mode, render, isActive:() => active});
 
     panel.openSatnavGateJob = doc => {
       const job = prepareGateJob(doc, api.maths, compass);
@@ -227,18 +228,20 @@ void async function () {
       if (message.textContent !== text) message.textContent = text;
     }
     start.onclick = () => {
-      active = true;stopped = false;arrived = false;walkingOrigin = null;direct.restart();gate.restart();
+      active = true;stopped = false;arrived = false;walkingOrigin = null;direct.restart();
       // This is the UI's existing user-initiated watch. It freezes a missing
       // FROM on the first usable fix and preserves an imported or hand-picked FROM.
       if (!api.isTracking()) gps.click();
       if (!api.isTracking()) {active = false;stopped = true;}
+      if (active) gate.begin();
       syncPlan();
     };
-    function stopWalk() {
+    function stopWalk(reason) {
+      gate.end(typeof reason === 'string' ? reason : 'location stopped');
       active = false;stopped = true;walkingOrigin = null;
-      request++;key = '';clearRoute('none');direct.restart();gate.restart();render();
+      request++;key = '';clearRoute('none');direct.restart();render();
     }
-    stop.onclick = () => {stopWalk();if (api.isTracking()) stopGps.click();};
+    stop.onclick = () => {stopWalk('stop walk');if (api.isTracking()) stopGps.click();};
     mode.onchange = () => {walkingOrigin = null;stopped = false;arrived = false;direct.restart();gate.select();syncPlan();};
     panel.addEventListener('satnav:fix',() => {
       if (stopped && !active) {render();return;}
