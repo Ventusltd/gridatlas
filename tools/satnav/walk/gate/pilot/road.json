@@ -1,0 +1,73 @@
+{
+  "gateId": "pilot-gate",
+  "source": "OSRM 5.27.1",
+  "profile": "car.lua",
+  "sourceDate": "2026-11-28",
+  "input": "approach.osm",
+  "request": "/route/v1/driving/-1.5008658,51.4999281;-1.5,51.4999281?overview=full&geometries=geojson&steps=false",
+  "response": {
+    "code": "Ok",
+    "routes": [
+      {
+        "geometry": {
+          "coordinates": [
+            [
+              -1.500866,
+              51.499928
+            ],
+            [
+              -1.500635,
+              51.499928
+            ],
+            [
+              -1.500491,
+              51.499874
+            ],
+            [
+              -1.500289,
+              51.499874
+            ],
+            [
+              -1.5,
+              51.499928
+            ]
+          ],
+          "type": "LineString"
+        },
+        "legs": [
+          {
+            "steps": [],
+            "summary": "",
+            "weight": 9,
+            "duration": 9,
+            "distance": 62.7
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 9,
+        "duration": 9,
+        "distance": 62.7
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "AAAAgAEAAIAAAAAAFwAAAAAAAABdAAAAAAAAAHJlgEEAAAAAxnSBQgAAAAAXAAAAAAAAAF0AAAABAACAPhnp_5jTEQM-Gen_mNMRAwAArwWLf_oO",
+        "distance": 0,
+        "name": "Pilot approach",
+        "location": [
+          -1.500866,
+          51.499928
+        ]
+      },
+      {
+        "hint": "AAAAgAEAAIAeAAAAAAAAADwAAAAaAAAAsKunQQAAAAB4BCdC6oOQQR4AAAAAAAAAPAAAABoAAAABAACAoBzp_5jTEQOgHOn_mNMRAwMAnwSLf_oO",
+        "distance": 0,
+        "name": "Pilot approach",
+        "location": [
+          -1.5,
+          51.499928
+        ]
+      }
+    ]
+  }
+}

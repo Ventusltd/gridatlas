@@ -1,0 +1,26 @@
+<osm version="0.6" generator="Ventus synthetic gate pilot">
+  <node id="1" lat="51.4999281" lon="-1.5008658" version="1" />
+  <node id="2" lat="51.4999281" lon="-1.5006349" version="1" />
+  <node id="3" lat="51.4998742" lon="-1.5004906" version="1" />
+  <node id="4" lat="51.4998742" lon="-1.5002886" version="1" />
+  <node id="5" lat="51.4999281" lon="-1.5" version="1" />
+  <node id="6" lat="51.4999281" lon="-1.4997403" version="1" />
+  <node id="7" lat="51.5000539" lon="-1.5005772" version="1" />
+  <node id="8" lat="51.5000539" lon="-1.4997114" version="1" />
+  <way id="101" version="1">
+    <nd ref="1" />
+    <nd ref="2" />
+    <nd ref="3" />
+    <nd ref="4" />
+    <nd ref="5" />
+    <nd ref="6" />
+    <tag k="highway" v="residential" />
+    <tag k="name" v="Pilot approach" />
+  </way>
+  <way id="102" version="1">
+    <nd ref="7" />
+    <nd ref="8" />
+    <tag k="highway" v="residential" />
+    <tag k="name" v="Disconnected track" />
+  </way>
+</osm>
