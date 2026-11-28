@@ -1,0 +1,31 @@
+{
+  "schema": "ventus.satnav.gate-job.v1",
+  "synthetic": true,
+  "assetName": "Meadow pump",
+  "roadStart": [-1.4192, 51.530072],
+  "gate": {
+    "id": "south-opening",
+    "name": "Meadow Gate",
+    "agreed": true,
+    "locked": false,
+    "centre": [-1.4200, 51.5300],
+    "widthM": 12,
+    "roadside": [-1.4200, 51.530072],
+    "fieldSide": [-1.4200, 51.529870]
+  },
+  "fieldPins": [
+    {"id": "willow", "name": "Willow turn", "coordinate": [-1.4200, 51.529730]},
+    {"id": "pump", "name": "Meadow pump", "coordinate": [-1.42052, 51.529680]}
+  ],
+  "savedRoad": {
+    "gateId": "south-opening",
+    "source": "Fictional saved approach for an import replay",
+    "response": {
+      "code": "Ok",
+      "routes": [{"geometry": {"type": "LineString", "coordinates": [
+        [-1.4192, 51.530072], [-1.41948, 51.530130], [-1.41973, 51.530105], [-1.4200, 51.530072]
+      ]}}],
+      "waypoints": [{"location": [-1.4192, 51.530072]}, {"location": [-1.4200, 51.530072]}]
+    }
+  }
+}
