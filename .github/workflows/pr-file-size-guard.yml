@@ -548,6 +548,10 @@ jobs:
           status=0
           node tools/twin/replicate-generation.mjs --network --python "$RUNNER_TEMP/twin-venv/bin/python" 2>&1 | tee "$RUNNER_TEMP/twin.log" || status=$?
           { echo '## Twin'; echo; echo '```'; cat "$RUNNER_TEMP/twin.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$status" -eq 0 && "$GITHUB_HEAD_REF" == 'candidate/202612010912-ukpn-secondary-substations' ]]; then
+            # Preview publication preserves the live pointer; explicitly audit the pending UKPN generation.
+            node tools/twin/replicate-generation.mjs --network --generation 202612010912 --python "$RUNNER_TEMP/twin-venv/bin/python" 2>&1 | tee -a "$RUNNER_TEMP/twin.log" || status=$?
+          fi
           exit "$status"
 
   # Real Chromium check on every preview/ PR (NL-007), for the generation
@@ -646,7 +650,13 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Install browser with transient-network retries
+        run: |
+          for attempt in 1 2 3; do
+            if npx --no-install playwright install --with-deps ${{ matrix.browser }}; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 15
+          done
       - name: UKPN genuine archive and native map controls
         env:
           UKPN_BROWSER: ${{ matrix.browser }}
@@ -677,7 +687,13 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Install browser with transient-network retries
+        run: |
+          for attempt in 1 2 3; do
+            if npx --no-install playwright install --with-deps ${{ matrix.browser }}; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 15
+          done
       - name: Prepare pinned ZIP predecessor worktree
         run: |
           git fetch --depth=1 origin cf8ca53fd2550965f7bd742d4d62302a8b984c8e
