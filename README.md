@@ -210,3 +210,5 @@ Production layer inventory: 60 native + 3 Pipeline News = 63 controls.
 Separate regional candidate PR #132: 61 native + 3 Pipeline News = 64 controls; not yet merged or verified in combination.
 Every subsequent agent must refresh the actual GitHub PR commit, addition, deletion and layer counts after development, distinguish code from documentation, and record the tested head SHA and outstanding CI.
 Do not claim combined acceptance, publication or physical iPhone testing from a source-only commit.
+
+Combined acceptance checkpoint: 27 cumulative SatNav commits, 1,613 PR additions, 0 deletions before this README commit (head cb47134cdbcd163495cb7578d1b9257f0dc4f346). PR #132 remains 12 commits, 599 additions, 0 deletions. Combined browser gate now composes the pinned regional input 4964aa901366d0a944222f24be0aeb75013bb348 in the existing PR workflow, tests native layer hydration, direct-line ordering and one GPS watch in Chromium/WebKit portrait and landscape. Hosted run result and physical device evidence remain outstanding; no production pointer changes.
