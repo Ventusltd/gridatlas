@@ -17,9 +17,13 @@
           !['EPN','SPN','LPN'].includes(p.dno)) throw Error('UKPN identity invalid');
       transformers.add(p.transformerfunctionallocation);
       let s = sites.get(site);
-      if (!s) {s = {site, dno:p.dno, coords:null, ids:new Set(), voltages:new Set()}; sites.set(site,s);}
+      if (!s) {s = {site, dno:p.dno, coords:null, ids:new Set(), voltages:new Set(), details:new Map()}; sites.set(site,s);}
       if (s.dno !== p.dno) throw Error('UKPN conflicting network');
       s.ids.add(p.transformerfunctionallocation);
+      // Retain distinct published values, not an arbitrary winner for duplicate FLOCs.
+      const scalar=v=>typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.trim()?v:null;
+      const detail=[p.transformerfunctionallocation,scalar(p.primarywinding),scalar(p.secondarywinding),scalar(p.onanrating),scalar(p.opvolts)];
+      s.details.set(JSON.stringify(detail),detail);
       if (typeof p.primarywinding === 'number' && p.primarywinding > 0) s.voltages.add(p.primarywinding);
       if (f.geometry === null) continue;
       const c = f.geometry?.coordinates;
@@ -34,7 +38,7 @@
       type:'Feature', id:s.site, geometry:{type:'Point',coordinates:s.coords},
       properties:{name:s.site, type:'Secondary substation (transformer register)', operator:'UK Power Networks ('+s.dno+')',
         voltage:[...s.voltages].sort((a,b)=>a-b).map(v=>v+' kV primary').join(', '),
-        transformer_count:s.ids.size, source:'UK Power Networks secondary site transformers', asset_class:'secondary_substation'}
+        transformer_count:s.ids.size, ukpn_transformers:JSON.stringify([...s.details.values()]), source:'UK Power Networks secondary site transformers', asset_class:'secondary_substation'}
     }));
     if (sites.size !== 56309 || features.length !== 54558 || points !== 56685 || transformers.size !== 74712)
       throw Error('UKPN source closure mismatch');
@@ -99,10 +103,59 @@
         main().dispatchEvent(new W.Event('change',{bubbles:true}));
       }
     }
+    // Extend only the native popup that the immutable engine already opened.
+    // No second popup, map, or competing click-selection path.
+    function augmentPopup() {
+      const popup=map?.getContainer().querySelector('.maplibregl-popup-content');
+      if (!popup) return;
+      const heading=popup.querySelector('b');
+      if (!heading || !popup.textContent.includes('Secondary substation (transformer register)')) return;
+      if (map.getZoom()<14 || !main()?.checked) {W._closePopupKeepShape?.();return;}
+      const feature=map.getSource('src-'+ID)?.serialize().data?.features?.find(f=>f.id===heading.textContent);
+      if (!feature) return;
+      let card=popup.querySelector('[data-ukpn-detail]');
+      if (!card) {
+        card=doc.createElement('section');card.dataset.ukpnDetail='1';
+        card.style.cssText='font:12px/1.4 monospace;color:#ddd;background:#000;padding:6px;max-height:min(32vh,180px);overflow:auto;overflow-wrap:anywhere';
+        card.setAttribute('aria-label','UKPN substation information');
+        popup.appendChild(card);
+      }
+      const detailLevel=map.getZoom()>=16?'full':'summary';
+      if (card.dataset.level===detailLevel) return;
+      card.dataset.level=detailLevel;
+      card.replaceChildren();
+      const line=(label,value)=>{
+        const item=doc.createElement('div');item.textContent=label+': '+(value??'Not supplied');card.appendChild(item);
+      };
+      const p=feature.properties;
+      line('Transformer count',p.transformer_count);
+      line('Location',feature.geometry.coordinates.map(v=>v.toFixed(6)).join(', ')+' (longitude, latitude)');
+      if (detailLevel==='full') {
+        const details=JSON.parse(p.ukpn_transformers);
+        const groups=new Map();
+        for(const row of details){if(!groups.has(row[0]))groups.set(row[0],[]);groups.get(row[0]).push(row);}
+        for(const [id,rows] of groups){
+          line('Transformer FLOC',id);
+          if(rows.length>1)line('Source records','Conflicting published values retained');
+          for(const [,primary,secondary,rating,operating] of rows){
+            line('Primary winding (source value)',primary);
+            line('Secondary winding (source value)',secondary);
+            line('ONAN rating (source value)',rating);
+            line('Operating voltage (source value)',operating);
+          }
+        }
+      } else line('Transformer details','Zoom to 16 or higher');
+      const credit=doc.createElement('a');
+      credit.href='https://ukpowernetworks.opendatasoft.com/explore/assets/ukpn-secondary-site-transformers/';
+      credit.target='_blank';credit.rel='noopener noreferrer';credit.style.color='#7eead0';
+      credit.textContent='UK Power Networks · 27 Nov 2025 · CC BY 4.0';
+      card.appendChild(credit);
+      line('Interpretation','Installed ratings are not available capacity');
+    }
     function bindMap() {
       if (map) return;
       map=W.__GRIDATLAS_V9_MAP__ || null;
-      if (map) {map.on('load',sync);map.on('zoomend',sync);sync();}
+      if (map) {map.on('load',sync);map.on('zoomend',()=>{sync();augmentPopup();});map.on('click',()=>W.setTimeout(augmentPopup,0));sync();}
     }
     doc.addEventListener('change',event=>{
       const input=event.target,id=input?.dataset?.layerId;
@@ -111,7 +164,7 @@
       }
       if (id!==ID) return;
       bindMap();
-      if (!input.checked) {deferred.delete(ID);for(const c of controls(ID))c.checked=false;sync();return;}
+      if (!input.checked) {deferred.delete(ID);for(const c of controls(ID))c.checked=false;sync();augmentPopup();return;}
       if (!map || map.getZoom()<14) {
         event.stopImmediatePropagation();
         for(const c of controls(ID))c.checked=true;

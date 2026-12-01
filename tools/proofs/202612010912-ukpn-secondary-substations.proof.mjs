@@ -32,7 +32,22 @@ assert.equal(fc.features.length,54558);
 assert.equal(new Set(fc.features.map(f=>f.id)).size,54558);
 assert.ok(fc.features.every(f=>f.geometry.type==='Point'));
 assert.ok(fc.features.every(f=>!Object.hasOwn(f.properties,'capacity')));
-console.log('UKPN native config and real archive: 17 assertions passed.');
+const rawBySite=new Map();
+for(const f of raw.features){
+  const p=f.properties;
+  if(!rawBySite.has(p.secondarysitefunctionallocation))rawBySite.set(p.secondarysitefunctionallocation,new Set());
+  rawBySite.get(p.secondarysitefunctionallocation).add(p.transformerfunctionallocation);
+}
+let count=0;
+for(const f of fc.features){
+  const details=JSON.parse(f.properties.ukpn_transformers);
+  assert.equal(new Set(details.map(d=>d[0])).size,f.properties.transformer_count);
+  assert.equal(f.properties.transformer_count,rawBySite.get(f.id).size);
+  assert.ok(details.every(d=>rawBySite.get(f.id).has(d[0])&&d.length===5));
+  count+=details.length;
+}
+assert.ok(count>=54558);
+console.log('UKPN native config and real archive: 17 baseline assertions plus all-site transformer identity/detail checks passed.');
 
 const candidate=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202612010912/current.json',import.meta.url),'utf8'));
 const predecessor=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202611222343/current.json',import.meta.url),'utf8'));
