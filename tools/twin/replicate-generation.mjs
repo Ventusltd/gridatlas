@@ -300,6 +300,12 @@ for (const c of own) {
 }
 
 // ------------------------------------------------------------------ the offline phase ends here
+if (!manifest && G === '202612010912' && NETWORK && !R.failed().length) {
+  const a=run([PYTHON,abs('tools/secondary/audit_ukpn.py'),'--work',path.join(work,'ukpn-data')]);
+  console.log(a.stdout);
+  if(a.code!==0) R.fail('UKPN real-source DuckDB audit',a.stderr.trim().slice(-1200));
+  else R.pass('UKPN real-source DuckDB audit','two source builds and historical partition comparison executed; outputs are temporary, not published');
+}
 if (!manifest) done(R.finish());
 if (OFFLINE) {
   R.note('data', `NOT RUN in the offline phase: ${dataFiles.map(d => d[1]).join(', ')} are rebuilt only with --source or --network`);
