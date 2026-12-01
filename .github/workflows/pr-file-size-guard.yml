@@ -24,6 +24,71 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  satnav-regional-convergence-browser:
+    if: github.event.pull_request.head.ref == 'feat/satnav-convergence-2km-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Fetch exact regional corrective input (PR 132)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4964aa901366d0a944222f24be0aeb75013bb348
+          persist-credentials: false
+          path: regional-input
+          sparse-checkout: |
+            tools/secondary/regional-interface.mjs
+            tools/secondary/regional-interface.test.mjs
+            tools/secondary/regional-preview.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Compose and hash both candidates without production writes
+        run: |
+          test "$(git -C regional-input rev-parse HEAD)" = 4964aa901366d0a944222f24be0aeb75013bb348
+          for name in regional-interface.mjs regional-interface.test.mjs regional-preview.mjs; do
+            test ! -e "tools/secondary/$name"
+            cp "regional-input/tools/secondary/$name" "tools/secondary/$name"
+          done
+          node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
+          node tools/secondary/regional-preview.mjs
+          node tools/satnav/guidance/convergence-preview.mjs
+          git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
+      - name: Install isolated browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/satnav-convergence"
+          "$RUNNER_TEMP/satnav-convergence/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-convergence/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Combined composition real browser and continuous GPS
+        env:
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+          WALK_TEST_URL: http://127.0.0.1:8873/atlas/v/satnav-convergence-ci/
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/satnav-convergence-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "$WALK_TEST_URL"
+          "$RUNNER_TEMP/satnav-convergence/bin/python" tools/satnav/walk/layers-browser.py
+          "$RUNNER_TEMP/satnav-convergence/bin/python" tools/satnav/convergence-browser.py
+          git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: satnav-convergence-${{ matrix.browser }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/satnav-convergence-server.log
+            atlas/v/satnav-convergence-ci/current.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   satnav-compact-browser:
     if: github.event.pull_request.head.ref == 'integration/satnav-owner-20261128' || github.event.pull_request.head.ref == 'satnav/sv04-handset-compass-20261128'
     runs-on: ubuntu-24.04
