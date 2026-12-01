@@ -196,11 +196,25 @@ try {
     });
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.queryRenderedFeatures({layers:['l-ukpn_secondary']}).length>0,null,{timeout:60000});
     // Click a real rendered feature through the browser, not through a DOM toggle.
-    const click=await page.evaluate(()=>{
-      const map=window.__GRIDATLAS_V9_MAP__, f=map.queryRenderedFeatures({layers:['l-ukpn_secondary']})[0];
-      const p=map.project(f.geometry.coordinates), rect=map.getCanvas().getBoundingClientRect();
-      return {x:rect.left+p.x,y:rect.top+p.y,site:f.properties.name};
-    });
+    // Pick a genuinely clickable rendered feature, not a clipped or UI-covered
+    // point from an arbitrary tile. Keep the real browser mouse and identity check.
+    const click=await page.waitForFunction(()=>{
+      const map=window.__GRIDATLAS_V9_MAP__, canvas=map.getCanvas();
+      const rect=canvas.getBoundingClientRect();
+      const candidates=map.queryRenderedFeatures({layers:['l-ukpn_secondary']});
+      for(const f of candidates){
+        const p=map.project(f.geometry.coordinates);
+        const x=rect.left+p.x,y=rect.top+p.y;
+        if(x<rect.left+8||x>rect.right-8||y<rect.top+8||y>rect.bottom-8||
+           x<8||x>innerWidth-8||y<8||y>innerHeight-8)continue;
+        if(document.elementFromPoint(x,y)!==canvas)continue;
+        const hit=map.queryRenderedFeatures(p,{layers:['l-ukpn_secondary']})[0];
+        if(hit?.properties?.name!==f.properties.name)continue;
+        return {x,y,site:f.properties.name,rendered:candidates.length};
+      }
+      return false;
+    },null,{timeout:60000}).then(handle=>handle.jsonValue());
+    fs.writeFileSync(out+'/'+viewport.width+'-secondary-click.json',JSON.stringify(click,null,2));
     await page.mouse.click(click.x,click.y);
     await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail][data-level="full"]'),null,{timeout:15000});
     const detail=page.locator('[data-ukpn-detail]');
