@@ -19,6 +19,52 @@ Offshore coordinates are reconciled by `tools/offshore/reconcile_offshore_coordi
 run annually and on demand by `.github/workflows/offshore-coordinate-reconcile.yml`,
 writing `atlas/data/offshore-coordinates.json`.
 
+## Layer inventory and menu counter — mandatory agent release discipline
+
+The six application menus (File, Edit, View, Scope, Grid and About) are protected
+functionality. A data cartridge may register a new layer but must not intercept,
+disable or rewrite existing controls. The interface-owned menu inventory must
+be updated in the same development change as any authorised layer addition or
+removal.
+
+The V9.197 production baseline has **60 native + 3 Pipeline News = 63 unique
+layer controls**. The UKPN regional correction in PR #132 targets **61 native
++ 3 Pipeline News = 64 unique controls**, with `ukpn_secondary` explicitly
+required. These are baseline and candidate counts, not a claim that the
+candidate is live. V9.198 demonstrated why the counter matters: the menu
+installer rejected the 61st native control because its expected count was
+still 60, preventing all six menus from appearing.
+
+Before introducing another layer, inspect the current composition and the
+actual native registration inventory. Update the expected native, Pipeline
+News and total counts as applicable, plus the permitted IDs, generated
+source, failure diagnostic and corresponding tests. Retain fail-closed
+uniqueness and completeness checks; do not simply accept any larger count.
+Verify the original controls remain usable, each addition appears once, and
+all six menus render and operate in Chromium and WebKit on desktop and
+mobile. Compare with the last working immutable version, including File menu
+actions. Record the actual counts and evidence in the release receipt and
+Neural Link; update this README's counter when the accepted baseline changes.
+
+Every development handover must also carry forward the measured cumulative
+commit and line-change counters for the active assignment, distinguishing
+candidate commits from release promotion and actual test results. Count
+unique commits and use Git diff evidence rather than repeatedly adding the
+same changes.
+
+Modular Star selection evidence should include a module's exact historical
+fingerprint, unchanged service interval, owner acceptance where documented,
+known defects, dependency contracts and test receipts. Stability is useful
+supporting evidence, not proof; preserve demonstrated behaviour while
+updating legitimate integration contracts. Do not delay an independently
+publishable correction for a whole-estate audit.
+
+Current engineering continuity:
+https://github.com/Ventusltd/neural-link-between-agents/issues/111
+
+Current corrective candidate:
+https://github.com/Ventusltd/gridatlas/pull/132
+
 ## Coordinate systems
 
 The Atlas draws from more than one register, and they do not arrive in the same
