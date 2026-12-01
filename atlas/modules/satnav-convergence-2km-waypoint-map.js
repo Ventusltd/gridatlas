@@ -261,6 +261,7 @@ void async function () {
   function guidanceText() {
     const result = guidance.locate(fix, Date.now());
     if (result.status === 'complete') return 'Arrived at the final pin';
+    if (result.status === 'over-limit') return 'Direct leg exceeds 2 km · choose a nearer waypoint or destination';
     if (result.status !== 'guiding' || !Number.isFinite(result.distanceM)) return '';
     const name = closed && result.targetIndex === snapshot.pins.length ? 'Return to FROM' : 'Pin ' + (result.targetIndex + 1);
     const parts = [name, distanceText(result.distanceM)];
