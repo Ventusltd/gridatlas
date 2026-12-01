@@ -170,6 +170,7 @@ group('state-parity', () => {
 // tenth active workflow. Once present it runs on every PR.
 if (fs.existsSync(path.join(ROOT, 'tools/satnav/guidance/convergence-2km.test.mjs'))) {
   step('satnav-convergence-geometry', ['node','--test','tools/satnav/guidance/convergence-2km.test.mjs']);
+  step('satnav-convergence-preview-syntax', ['node','--check','tools/satnav/guidance/convergence-preview.mjs']);
   for (const file of ['waypoint-map','gate-walk']) {
     step('satnav-convergence-' + file + '-syntax', ['node','--check','atlas/modules/satnav-convergence-2km-' + file + '.js']);
   }
