@@ -24,8 +24,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  regional-interface-browser:
+    if: github.event.pull_request.head.ref == 'fix/protected-interface-regional-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build disposable hashed regional candidate
+        run: |
+          node tools/secondary/regional-preview.mjs
+          node --test tools/secondary/regional-interface.test.mjs
+          git diff --exit-code -- atlas/current.json STATE.md atlas/releases/
+      - name: Install browser with transient-network retries
+        run: |
+          for attempt in 1 2 3; do
+            if npx --no-install playwright install --with-deps ${{ matrix.browser }}; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep 15
+          done
+      - name: Comparative native map and genuine data acceptance
+        env:
+          UKPN_BROWSER: ${{ matrix.browser }}
+        run: node tools/proofs/regional-interface.browser.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: regional-interface-${{ matrix.browser }}-${{ github.run_id }}
+          path: work/regional-interface-${{ matrix.browser }}
+          retention-days: 14
+
   satnav-regional-convergence-browser:
-    if: github.event.pull_request.head.ref == 'feat/satnav-convergence-2km-20261201'
+    if: github.event.pull_request.head.ref == 'feat/satnav-convergence-2km-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -37,27 +77,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - name: Fetch exact regional corrective input (PR 132)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 4964aa901366d0a944222f24be0aeb75013bb348
-          persist-credentials: false
-          path: regional-input
-          sparse-checkout: |
-            tools/secondary/regional-interface.mjs
-            tools/secondary/regional-interface.test.mjs
-            tools/secondary/regional-preview.mjs
-          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
       - name: Compose and hash both candidates without production writes
         run: |
-          test "$(git -C regional-input rev-parse HEAD)" = 4964aa901366d0a944222f24be0aeb75013bb348
-          for name in regional-interface.mjs regional-interface.test.mjs regional-preview.mjs; do
-            test ! -e "tools/secondary/$name"
-            cp "regional-input/tools/secondary/$name" "tools/secondary/$name"
-          done
           node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
           node tools/secondary/regional-preview.mjs
           node tools/satnav/guidance/convergence-preview.mjs

@@ -166,6 +166,8 @@ group('state-parity', () => {
     : 'STATE.md differs from `node tools/scope/loop.mjs state --stdout`; regenerate it in the same commit');
 });
 
+step('regional-interface-contract', ['node', '--test', 'tools/secondary/regional-interface.test.mjs']);
+
 // Candidate SatNav proof is part of the existing mandatory gate, not a
 // tenth active workflow. Once present it runs on every PR.
 if (fs.existsSync(path.join(ROOT, 'tools/satnav/guidance/convergence-2km.test.mjs'))) {
