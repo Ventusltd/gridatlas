@@ -204,7 +204,8 @@ These committed references are intended for Spider observation as documentary li
 
 As of 1 December 2026, the inherited production composition remains V9.197.
 The source-only SatNav candidate retains the 2 km maximum direct leg and nine active workflows.
-Before this README checkpoint: 16 development commits, 1,194 PR additions, zero deletions (GitHub PR metadata).
+Before this README checkpoint: 24 cumulative commits, 1,471 PR additions, 0 deletions (GitHub PR metadata; head af54c0e3deeee143512709c592f119cebb615522).
+Candidate includes independent native 11 kV and UKPN controls, source-validated secondary Vicinity origin, protected direct and mapped walking overlays, and a disposable combined composition builder. The combined preview requires PR #132 source in the same checkout; it has not been executed or published.
 Production layer inventory: 60 native + 3 Pipeline News = 63 controls.
 Separate regional candidate PR #132: 61 native + 3 Pipeline News = 64 controls; not yet merged or verified in combination.
 Every subsequent agent must refresh the actual GitHub PR commit, addition, deletion and layer counts after development, distinguish code from documentation, and record the tested head SHA and outstanding CI.
