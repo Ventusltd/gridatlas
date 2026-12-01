@@ -199,3 +199,13 @@ No frequency threshold, mandatory whole-estate comprehension or line-count targe
 - [Spiders kernel-level reference index](https://github.com/Ventusltd/spiders/blob/main/docs/SEED_KERNEL_LINKS.md)
 
 These committed references are intended for Spider observation as documentary links. They are not runtime dependency edges or proof of working integration.
+
+## SatNav convergence development counters (PR #133)
+
+As of 1 December 2026, the inherited production composition remains V9.197.
+The source-only SatNav candidate retains the 2 km maximum direct leg and nine active workflows.
+Before this README checkpoint: 16 development commits, 1,194 PR additions, zero deletions (GitHub PR metadata).
+Production layer inventory: 60 native + 3 Pipeline News = 63 controls.
+Separate regional candidate PR #132: 61 native + 3 Pipeline News = 64 controls; not yet merged or verified in combination.
+Every subsequent agent must refresh the actual GitHub PR commit, addition, deletion and layer counts after development, distinguish code from documentation, and record the tested head SHA and outstanding CI.
+Do not claim combined acceptance, publication or physical iPhone testing from a source-only commit.
