@@ -138,7 +138,7 @@ try {
     const memory=async()=>cdp?await cdp.send('Runtime.getHeapUsage'):null;
     page.on('response',r=>{if(new URL(r.url()).pathname.endsWith(archive)) bytes=Number(r.headers()['content-length'])||0;});
     const began=Date.now();
-    await page.goto('http://127.0.0.1:'+server.address().port+'/atlas/v/regional-interface-ci/',{waitUntil:'domcontentloaded',timeout:90000});
+    await page.goto('http://127.0.0.1:'+server.address().port+ (process.env.UKPN_TEST_ROUTE || '/atlas/v/regional-interface-ci/'),{waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getLayer('l-ukpn_secondary')&&document.querySelector('#scada-ui-container input[data-layer-id="ukpn_secondary"]')&&document.querySelector('#fs-curtain-keys input[data-layer-id="ukpn_secondary"]'),null,{timeout:120000});
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getSource('src-400')&&window.__GRIDATLAS_V9_MAP__.isSourceLoaded('src-400'),null,{timeout:120000});
     await page.waitForFunction(()=>document.querySelectorAll('#gridatlas-menu-bar .gm-panel').length===6,null,{timeout:120000});

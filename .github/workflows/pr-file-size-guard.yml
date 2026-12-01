@@ -56,6 +56,7 @@ jobs:
       - name: Comparative native map and genuine data acceptance
         env:
           UKPN_BROWSER: ${{ matrix.browser }}
+          UKPN_TEST_ROUTE: /atlas/v/202612012117/
         run: node tools/proofs/regional-interface.browser.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -94,7 +95,7 @@ jobs:
       - name: Combined composition real browser and continuous GPS
         env:
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
-          WALK_TEST_URL: http://127.0.0.1:8873/atlas/v/satnav-convergence-ci/
+          WALK_TEST_URL: http://127.0.0.1:8873/atlas/v/202612012118/
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/satnav-convergence-server.log" 2>&1 &
           server_pid=$!
