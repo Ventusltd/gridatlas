@@ -62,6 +62,11 @@ void async function () {
     <div class="satnav-row"><button type="button" id="satnav-location">My location</button><button type="button" id="satnav-stop" disabled>Stop</button></div>
     <p class="satnav-readout" id="satnav-status" role="status"></p>
     <p class="satnav-readout" id="satnav-guide" aria-label="Waypoint guidance"></p>
+    <details id="satnav-infrastructure"><summary>Infrastructure layers</summary>
+      <div class="satnav-row"><button type="button" id="satnav-osm11" aria-pressed="false" disabled>11 kV (OSM)</button></div>
+      <div class="satnav-row"><button type="button" id="satnav-ukpn" aria-pressed="false" disabled>UKPN secondary</button></div>
+      <p class="satnav-readout" id="satnav-layer-status" role="status"></p>
+    </details>
     <div id="satnav-field-tools"></div>`;
   const access = document.createElement('details');
   access.id = 'satnav-access';
@@ -270,8 +275,34 @@ void async function () {
     if (result.offRoute === true) parts.push('Off planned line');
     return parts.join(' · ');
   }
+  // The compact interface delegates selection to the existing native controls.
+  // Never create a second infrastructure source or independently toggle visibility.
+  const nativeLayers = [['osm11','11kv'],['ukpn','ukpn_secondary']];
+  function nativeLayer(id) {
+    return document.querySelector('#scada-ui-container input[data-layer-id="'+id+'"]');
+  }
+  function syncInfrastructureControls() {
+    for (const [key,id] of nativeLayers) {
+      const input = nativeLayer(id), button = controls[key];
+      button.disabled = !map || !input || input.disabled || !map.getLayer('l-'+id);
+      button.setAttribute('aria-pressed',String(Boolean(input?.checked)));
+    }
+    const available = nativeLayers.filter(([key]) => !controls[key].disabled).length;
+    const selected = nativeLayers.some(([key]) => controls[key].getAttribute('aria-pressed') === 'true');
+    updateText(controls['layer-status'], !available ? 'Infrastructure unavailable in this composition'
+      : selected && map.getZoom() < 7 ? 'Selected layers appear from zoom 7 in the regional candidate'
+      : available < nativeLayers.length ? 'Some layers are unavailable in this composition' : '');
+  }
+  for (const [key,id] of nativeLayers) controls[key].onclick = () => {
+    const input = nativeLayer(id);
+    if (!map || !input || input.disabled || !map.getLayer('l-'+id)) return;
+    input.click();
+    syncInfrastructureControls();
+    refreshSources();
+  };
   function render() {
     refreshSources();
+    syncInfrastructureControls();
     const count = snapshot.pins.length;
     controls.from.disabled = controls.to.disabled = controls.location.disabled = !map;
     controls.add.disabled = !map || count >= snapshot.maxPins;
@@ -440,7 +471,7 @@ void async function () {
     const site = card.dataset.site;
     const actions = document.createElement('section');
     actions.dataset.satnavAssetActions = '1';
-    const current = () => card.isConnected && card.dataset.site === site;
+    const current = () => card.isConnected && actions.isConnected && card.dataset.site === site;
     const output = document.createElement('div');
     output.setAttribute('role','status');
     const button = (label, run) => {
