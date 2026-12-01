@@ -26,13 +26,20 @@ def check_asset_actions(page):
     page.evaluate("""() => {
       const m=window.__GRIDATLAS_V9_MAP__;
       const first=m.getSource('src-ukpn_secondary').serialize().data.features[0];
-      m.jumpTo({center:first.geometry.coordinates,zoom:16});
-      window.__GRIDATLAS_NEON_LINKS__?.enableSubstationLayer?.();
+      m.jumpTo({center:first.geometry.coordinates,zoom:16.1});
+      // Centre can be obscured by the compact SatNav controls on mobile.
+      // Move the real point into an exposed canvas area, without hiding UI.
+      const c=m.getCanvas(),r=c.getBoundingClientRect(),p=m.project(first.geometry.coordinates);
+      const free=[];
+      for(const fx of [.8,.7,.9,.6,.5])for(const fy of [.5,.65,.35,.8,.2]){
+        const x=r.width*fx,y=r.height*fy;
+        if(document.elementFromPoint(r.left+x,r.top+y)===c)free.push({x,y});
+      }
+      if(!free.length)throw Error('No exposed map canvas for UKPN selection');
+      m.panBy([p.x-free[0].x,p.y-free[0].y],{duration:0});
     }""")
-    page.wait_for_function("""() => {
-      const e=window.__GRIDATLAS_NEON_LINKS__;
-      return e?.substations?.some(n=>n.at?.length===2 && n.kv?.some?.(v=>v>=33));
-    }""",timeout=120000)
+    # Do not pre-enable Grid Engine data: the real button must acquire it.
+    print('UKPN selection geometry:',page.evaluate("""() => {const m=window.__GRIDATLAS_V9_MAP__,c=m.getCanvas(),r=c.getBoundingClientRect();return {zoom:m.getZoom(),center:m.getCenter().toArray(),canvas:[r.x,r.y,r.width,r.height],visibility:m.getLayoutProperty('l-ukpn_secondary','visibility'),source:m.getSource('src-ukpn_secondary').serialize().data.features.length};}"""),flush=True)
     hit=page.wait_for_function("""() => {
       const m=window.__GRIDATLAS_V9_MAP__,c=m.getCanvas(),r=c.getBoundingClientRect();
       if(m.isMoving())return false;
@@ -52,7 +59,7 @@ def check_asset_actions(page):
     expect(engine).to_be_visible(timeout=15000)
     engine.click()
     picks=actions.get_by_role('button',name='Use this destination',exact=True)
-    expect(picks.first).to_be_visible(timeout=15000)
+    expect(picks.first).to_be_visible(timeout=90000)
     target=page.evaluate("""site => {
       const s=document.querySelector('#satnav-compact').satnavSurvey;
       const m=s.getMap(),e=window.__GRIDATLAS_NEON_LINKS__;
