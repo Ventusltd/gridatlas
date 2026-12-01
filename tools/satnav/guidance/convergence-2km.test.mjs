@@ -59,3 +59,30 @@ test('reconcile restores navigation visibility and ordering, then is idempotent'
   assert.equal(reconcileNavigationLayers(map,['accuracy','line','gps']),true);
   assert.deepEqual(order,['secondary','vicinity','late-11kv','accuracy','line','gps']);
 });
+
+test('unsupported planned intermediate leg cannot arrive even after a GPS jump',()=>{
+  const walk=createDirectWalk(maths,compass);
+  walk.setTargets([{id:'a',coordinate:from},{id:'b',coordinate:to(2001)},{id:'c',coordinate:to(2500)}]);
+  const first=walk.locate(fix(from,1000),1000);
+  assert.equal(first.status,'over-limit');
+  assert.equal(first.targetId,'b');
+  for(const time of [2000,2000,3000]){
+    const receipt=walk.locate(fix(to(2001),time),time);
+    assert.equal(receipt.status,'over-limit');
+    assert.equal(receipt.targetId,'b');
+  }
+});
+test('multiple valid legs may exceed 2 km in total without false arrival',()=>{
+  const walk=createDirectWalk(maths,compass);
+  walk.setTargets([{id:'a',coordinate:from},{id:'b',coordinate:to(1500)},{id:'c',coordinate:to(3000)}]);
+  assert.equal(walk.locate(fix(from,1000),1000).targetId,'b');
+  assert.equal(walk.locate(fix(to(1500),2000),2000).targetId,'c');
+  assert.equal(walk.locate(fix(to(3000),3000),3000).status,'complete');
+});
+test('over-limit GPS sample rejects an older apparent arrival',()=>{
+  const walk=createDirectWalk(maths,compass);
+  walk.setTargets([{id:'b',coordinate:to(2001)}]);
+  assert.equal(walk.locate(fix(from,2000),2000).status,'over-limit');
+  assert.equal(walk.locate(fix(to(2001),1000),2000).status,'waiting');
+  assert.equal(walk.locate(fix(to(2001),3000),3000).status,'complete');
+});
