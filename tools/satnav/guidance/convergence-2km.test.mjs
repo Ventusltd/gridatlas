@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as maths from '../vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/vendor/grid-distance-maths/src/geodesy.mjs';
-import {classifyDirectLeg,directLegGeometry,reconcileNavigationLayers} from './convergence-2km.mjs';
+import {classifyDirectLeg,directLegGeometry,reconcileNavigationLayers,prepareAssetDestination,rankHigherVoltage} from './convergence-2km.mjs';
 import {createWaypointGuidance} from './ordered-convergence-2km.mjs';
 import {createDirectWalk} from '../walk/direct-convergence-2km.mjs';
 const from = [-0.4,51.55];
@@ -85,4 +85,31 @@ test('over-limit GPS sample rejects an older apparent arrival',()=>{
   assert.equal(walk.locate(fix(from,2000),2000).status,'over-limit');
   assert.equal(walk.locate(fix(to(2001),1000),2000).status,'waiting');
   assert.equal(walk.locate(fix(to(2001),3000),3000).status,'complete');
+});
+
+test('asset destination requires fresh active GPS and preserves input',()=>{
+  const sample=fix(from,1000), at=to(2000);
+  const before=JSON.stringify({sample,at});
+  for(const quality of ['stale','poor','missing']) assert.equal(prepareAssetDestination(maths,sample,at,true,quality).ok,false);
+  assert.equal(prepareAssetDestination(maths,sample,at,false,'usable').ok,false);
+  assert.equal(prepareAssetDestination(maths,sample,[181,0],true,'usable').ok,false);
+  assert.equal(prepareAssetDestination(maths,sample,from,true,'usable').ok,false);
+  assert.equal(prepareAssetDestination(maths,sample,to(2001),true,'usable').ok,false);
+  const selected=prepareAssetDestination(maths,sample,at,true,'usable');
+  assert.equal(selected.ok,true);
+  assert.deepEqual(selected.coordinates,[from,at]);
+  assert.notEqual(selected.coordinates[1],at);
+  assert.equal(JSON.stringify({sample,at}),before);
+});
+test('higher voltage ranking uses supplied calculator and filters invalid or low voltage nodes',()=>{
+  const nodes=[{name:'far',at:to(1800),kv:[132]},{name:'near',at:to(300),kv:[11,33]},
+    {name:'secondary',at:to(100),kv:[11]},{name:'bad',at:[Infinity,0],kv:[400]},
+    {name:'same',at:from,kv:[33]},{name:'other',at:to(800),kv:[66]}];
+  let calls=0;
+  const ranked=rankHigherVoltage(nodes,from,(...p)=>{calls++;return maths.distanceKm(...p)},33,2);
+  assert.deepEqual(ranked.map(x=>x.name),['near','other']);
+  assert.equal(ranked[0].kv,33);
+  assert.equal(calls,4);
+  assert.deepEqual(rankHigherVoltage(null,from,maths.distanceKm),[]);
+  assert.deepEqual(rankHigherVoltage(nodes,[181,0],maths.distanceKm),[]);
 });
