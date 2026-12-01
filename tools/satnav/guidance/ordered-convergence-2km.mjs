@@ -3,7 +3,7 @@ import {createRouteFollower} from '../line/route-follower.mjs';
 
 const MAX_PINS = 20_000;
 const ARRIVAL_RADIUS_M = 15;
-import {classifyDirectLeg, directLegGeometry} from './convergence-2km.mjs';
+import {classifyDirectLeg, directLegGeometry, MAX_DIRECT_LEG_M, DIRECT_LEG_EPSILON_M} from './convergence-2km.mjs';
 
 function copyPin(pin, ids) {
   const at = pin?.coordinate;
@@ -88,11 +88,21 @@ export function createWaypointGuidance(maths, compass) {
     // A single measured fix may visit one pin. A repaint can never visit another.
     const fresh = fix.timestampMs > lastSample;
     lastSample = fix.timestampMs;
+    const unsupported = () => deviationLimit === 'over-2-km' ||
+      guidance?.distanceM > MAX_DIRECT_LEG_M + DIRECT_LEG_EPSILON_M;
+    const limitReceipt = () => ({
+      ...snapshot('over-limit', quality), distanceM: guidance?.distanceM ?? null,
+      deviationLimit: 'over-2-km'
+    });
+    // An unsupported planned leg cannot be completed by a GPS jump or a
+    // repaint. Check before advancement and again for the newly active leg.
+    if (unsupported()) return limitReceipt();
     if (fresh && guidance && guidance.distanceM + guidance.accuracyM <= ARRIVAL_RADIUS_M) {
       next++;
       selectLeg();
       if (next >= route.length) return snapshot('complete', quality);
       guidance = bearingToNext();
+      if (unsupported()) return limitReceipt();
     }
     if (!Number.isFinite(guidance?.distanceM)) return snapshot('waiting', 'unavailable');
 
