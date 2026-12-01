@@ -260,7 +260,11 @@ void async function () {
       const id = source + '-' + key;
       if (!map.getLayer(id)) map.addLayer({id,source,type,paint,filter:['==',['get','role'],role]});
     }
-    reconcileNavigationLayers(map, layers.map(([source,key]) => source + '-' + key));
+    // Keep the separately owned mapped-footpath line above infrastructure too.
+    // One ordering owner avoids two timers fighting over the last layer.
+    const navigationOrder = layers.map(([source,key]) => source + '-' + key);
+    if (map.getLayer('satnav-active-walking-route')) navigationOrder.splice(2,0,'satnav-active-walking-route');
+    reconcileNavigationLayers(map, navigationOrder);
     planDirty = positionDirty = false;
   }
   function guidanceText() {
