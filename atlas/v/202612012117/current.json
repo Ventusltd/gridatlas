@@ -679,7 +679,7 @@
    "after": "uk-lightning-overlay",
    "path": "../../modules/202611222000-uk-offtakers-overlay.js",
    "sha256": "badb2745d6e339d0d863e6369ad76139f9d3690e98bf4153ab849154ead38a46",
-   "bytes": 71191,
+   "bytes": 75941,
    "byte_budget": 80000,
    "module_generation": "202611132345",
    "source": "tools/offtakers/src (node tools/offtakers/build.mjs --gen 202611132345; byte-exact, checked by the PR gate)",
