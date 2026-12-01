@@ -40,7 +40,10 @@ export function createDirectWalk(maths, compass) {
     if (fix.timestampMs < lastTimestamp) return {status:'waiting',quality:'out-of-order'};
     const metrics = compass.guide(fix,{coordinates:targets[0].coordinate},now);
     if (!metrics) return {status:'waiting'};
-    if (!arrived && metrics.distanceM > MAX_DIRECT_LEG_M + DIRECT_LEG_EPSILON_M) return {status:'over-limit',distanceM:metrics.distanceM};
+    if (!arrived && metrics.distanceM > MAX_DIRECT_LEG_M + DIRECT_LEG_EPSILON_M) {
+      lastTimestamp = fix.timestampMs;
+      return {status:'over-limit',distanceM:metrics.distanceM};
+    }
     if (fix.timestampMs > lastTimestamp && metrics.distanceM + fix.accuracyM <= 15) arrived = true;
     lastTimestamp = fix.timestampMs;
     return arrived ? {status:'complete'} : {status:'guiding', targetIndex:0,
