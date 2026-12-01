@@ -1,125 +1,106 @@
-/* UKPN secondary substations: independent, opt-in, verified snapshot only. */
+/* Native ukConfig extension, pinned UKPN transformer archive. No synthetic data. */
 (() => {
   'use strict';
-  const W = window, D = document;
-  const NS = W.__GRIDATLAS_MODULES__ ||= {};
-  if (NS.ukpnSecondary) return;
-  const ID = 'gridatlas-ukpn-secondary', LAYER = ID + '-points';
-  const MAX = 150000, LIMIT = 30000000, MIN_ZOOM = 14;
-  const state = { enabled: false, busy: false, status: 'Off', count: 0 };
-  let data = null, revision = 0, map = null, pending = null;
-  const controls = [];
-  function validate(fc, expected) {
-    if (fc?.type !== 'FeatureCollection' || !Array.isArray(fc.features) ||
-        fc.features.length !== expected || expected < 1 || expected > MAX)
-      throw Error('Invalid secondary site count');
-    const ids = new Set();
-    for (const f of fc.features) {
-      const p = f.properties, c = f.geometry?.coordinates;
-      if (f.type !== 'Feature' || f.geometry?.type !== 'Point' ||
-          !Array.isArray(c) || c.length !== 2 || !c.every(Number.isFinite) ||
-          c[0] < -11 || c[0] > 3 || c[1] < 49.5 || c[1] > 61.5 ||
-          typeof p?.site_id !== 'string' || !p.site_id.trim() || ids.has(p.site_id) ||
-          p.source !== 'UKPN secondary sites' || p.asset_class !== 'secondary_substation')
-        throw Error('Invalid or duplicate secondary site');
-      ids.add(p.site_id);
+  const W = window;
+  const ID = 'ukpn_secondary', ROUTE = '/gridatlas/ukpn-secondary-sites.map-ready';
+  const ARCHIVE = 'https://raw.githubusercontent.com/Ventusltd/data-grid-gb/2502549fed826106c70865047a540a170dd68919/ukpn-secondary/ukpn-secondary-site-transformers.zip';
+  const SHA = 'c75933d86f4872a5f54712c0a945c283bb9038323a2ae9567df51ba3ce1b75c5';
+  const SOURCE = 'UK Power Networks secondary site transformers';
+  function normalize(raw) {
+    if (raw?.type !== 'FeatureCollection' || raw.features?.length !== 74719)
+      throw Error('UKPN source row count mismatch');
+    const sites = new Map(), transformers = new Set();
+    let points = 0;
+    for (const f of raw.features) {
+      const p = f.properties || {}, site = p.secondarysitefunctionallocation;
+      if (typeof site !== 'string' || !site || typeof p.transformerfunctionallocation !== 'string' ||
+          !['EPN','SPN','LPN'].includes(p.dno)) throw Error('UKPN identity invalid');
+      transformers.add(p.transformerfunctionallocation);
+      let s = sites.get(site);
+      if (!s) {s = {site, dno:p.dno, coords:null, ids:new Set(), voltages:new Set()}; sites.set(site,s);}
+      if (s.dno !== p.dno) throw Error('UKPN conflicting network');
+      s.ids.add(p.transformerfunctionallocation);
+      if (typeof p.primarywinding === 'number' && p.primarywinding > 0) s.voltages.add(p.primarywinding);
+      if (f.geometry === null) continue;
+      const c = f.geometry?.coordinates;
+      if (f.geometry?.type !== 'Point' || !Array.isArray(c) || c.length !== 2 ||
+          !c.every(Number.isFinite) || c[0] < -11 || c[0] > 3 || c[1] < 49.5 || c[1] > 61.5)
+        throw Error('UKPN invalid point');
+      points++;
+      if (s.coords && (s.coords[0] !== c[0] || s.coords[1] !== c[1])) throw Error('UKPN conflicting site points');
+      s.coords = c;
     }
-    return fc;
+    const features = [...sites.values()].filter(s=>s.coords).sort((a,b)=>a.site < b.site ? -1 : a.site > b.site ? 1 : 0).map(s=>({
+      type:'Feature', id:s.site, geometry:{type:'Point',coordinates:s.coords},
+      properties:{name:s.site, type:'Secondary substation (transformer register)', operator:'UK Power Networks ('+s.dno+')',
+        voltage:[...s.voltages].sort((a,b)=>a-b).map(v=>v+' kV primary').join(', '),
+        transformer_count:s.ids.size, source:'UK Power Networks secondary site transformers', asset_class:'secondary_substation'}
+    }));
+    if (sites.size !== 56309 || features.length !== 54558 || points !== 56685 || transformers.size !== 74712)
+      throw Error('UKPN source closure mismatch');
+    return {type:'FeatureCollection',features};
   }
-  function renderStatus(status) {
-    state.status = status;
-    for (const c of controls) {
-      c.box.checked = state.enabled;
-      c.status.textContent = status;
-    }
+  async function unpack(bytes) {
+    const v = new DataView(bytes);
+    if (bytes.byteLength !== 2068796 || v.getUint32(0,true) !== 0x04034b50 ||
+        v.getUint16(6,true) !== 0 || v.getUint16(8,true) !== 8 ||
+        v.getUint32(18,true) !== 2068618 || v.getUint32(22,true) !== 33070781)
+      throw Error('UKPN archive structure mismatch');
+    const start = 30 + v.getUint16(26,true) + v.getUint16(28,true);
+    const stream = new Blob([bytes.slice(start,start+2068618)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const raw = await new Response(stream).arrayBuffer();
+    if (raw.byteLength !== 33070781) throw Error('UKPN unpacked size mismatch');
+    return normalize(JSON.parse(new TextDecoder().decode(raw)));
   }
-  function remove() {
-    if (!map) return;
-    if (map.getLayer(LAYER)) map.removeLayer(LAYER);
-    if (map.getSource(ID)) map.removeSource(ID);
-  }
-  function draw() {
-    if (!state.enabled || !data || !map || !map.isStyleLoaded()) return;
-    if (!map.getSource(ID)) map.addSource(ID, { type: 'geojson', data });
-    if (!map.getLayer(LAYER)) map.addLayer({
-      id: LAYER, type: 'circle', source: ID, minzoom: MIN_ZOOM,
-      paint: {'circle-color':'#35e6bb','circle-radius':['interpolate',['linear'],['zoom'],14,3,18,8],
-        'circle-stroke-color':'#142b32','circle-stroke-width':1}
+  function extend(options) {
+    if (!Array.isArray(options.config)) throw Error('GridAtlas ukConfig absent');
+    if (options.config.flatMap(g=>g.layers).some(l=>l.id===ID)) return options;
+    let found = false;
+    const layer = {id:ID,label:'Secondary subs (UKPN)',color:'#35e6bb',type:'point',
+      radius:['interpolate',['linear'],['zoom'],14,3,18,8],url:ROUTE,minzoom:14,preload:false};
+    const config = options.config.map(g=>{
+      if (!g.layers.some(l=>l.id==='11kv')) return g;
+      found=true; return {...g,layers:[...g.layers,layer]};
     });
+    if (!found) throw Error('GridAtlas UK topology group absent');
+    return {...options,config};
   }
+  const originalInit = W.initVentusMap;
+  if (typeof originalInit !== 'function') throw Error('GridAtlas native init unavailable');
+  W.initVentusMap = function(options) {return originalInit.call(this,extend(options));};
+  const previousFetch = W.fetch.bind(W);
+  let pending = null;
   async function load() {
-    const prefix = W.location.pathname.split('/atlas/')[0];
-    const url = new URL(prefix + '/data/ukpn-secondary-sites.manifest.json', W.location.origin);
-    const opts = {cache:'no-store', redirect:'error', signal:AbortSignal.timeout(20000)};
-    const response = await fetch(url, opts);
-    if (!response.ok) throw Error('Authorised UKPN snapshot not installed');
-    const manifest = await response.json();
-    if (manifest.schema !== 'gridatlas.ukpn-secondary-sites.v1' ||
-        manifest.source !== 'UKPN secondary sites' || manifest.licence !== 'CC BY 4.0' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(manifest.snapshot_date) ||
-        !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
-        !Number.isInteger(manifest.bytes) || manifest.bytes < 1 || manifest.bytes > LIMIT ||
-        !Number.isInteger(manifest.count) || manifest.count < 1 || manifest.count > MAX)
-      throw Error('Invalid snapshot manifest');
-    const raw = await fetch(new URL('ukpn-secondary-sites.geojson', url), opts);
-    if (!raw.ok) throw Error('Snapshot unavailable');
-    const bytes = await raw.arrayBuffer();
-    if (bytes.byteLength !== manifest.bytes) throw Error('Snapshot size mismatch');
-    const hash = [...new Uint8Array(await W.crypto.subtle.digest('SHA-256',bytes))]
-      .map(n => n.toString(16).padStart(2,'0')).join('');
-    if (hash !== manifest.sha256) throw Error('Snapshot hash mismatch');
-    return validate(JSON.parse(new TextDecoder().decode(bytes)), manifest.count);
-  }
-  async function setOn(on) {
-    const token = ++revision;
-    state.enabled = Boolean(on);
-    if (!on) { state.busy = false; remove(); renderStatus('Off'); return; }
-    renderStatus('Loading verified UKPN snapshot...');
-    state.busy = true;
+    const response = await previousFetch(ARCHIVE,{cache:'force-cache',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(25000)});
+    if (!response.ok) throw Error('UKPN archive HTTP '+response.status);
+    const bytes = await response.arrayBuffer();
+    const hex = [...new Uint8Array(await W.crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+    if (hex !== SHA) throw Error('UKPN archive SHA-256 mismatch');
+    // Keep the 33 MB source parse off the UI thread. Only the reduced map data returns.
+    const code = 'const normalize='+normalize.toString()+';const unpack='+unpack.toString()+';onmessage=async e=>{try{postMessage({data:await unpack(e.data)})}catch(error){postMessage({error:String(error.message||error)})}}';
+    const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    let worker;
     try {
-      if (!data) {
-        if (!pending) pending = load().finally(() => {pending = null;});
-        const result = await pending;
-        if (token !== revision) return;
-        data = result;
-      }
-      if (token !== revision) return;
-      draw();
-      state.count = data.features.length;
-      renderStatus(state.count.toLocaleString('en-GB') + ' sites; zoom 14+; location only');
-    } catch (error) {
-      if (token !== revision) return;
-      state.enabled = false; remove();
-      renderStatus('Unavailable: ' + String(error.message || error));
-    } finally { if (token === revision) state.busy = false; }
+      worker = new Worker(url);
+      return await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('UKPN worker timeout')),30000);
+        worker.onmessage=e=>{clearTimeout(timer);e.data.error?reject(Error(e.data.error)):resolve(e.data.data);};
+        worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'UKPN worker failed'));};
+        worker.postMessage(bytes,[bytes]);
+      });
+    } finally {worker?.terminate();URL.revokeObjectURL(url);}
   }
-  function addControl(host) {
-    if (!host || host.querySelector('[data-ukpn-secondary-control]')) return;
-    const group = D.createElement('div'); group.className = 'key-group';
-    group.dataset.ukpnSecondaryControl = 'true';
-    const label = D.createElement('label'); label.className = 'key-item';
-    const box = D.createElement('input'); box.type = 'checkbox';
-    box.checked = state.enabled; box.addEventListener('change', () => setOn(box.checked));
-    const title = D.createElement('span'); title.textContent = 'UKPN secondary substations (MV/LV)';
-    title.style.color = '#35e6bb';
-    const status = D.createElement('small'); status.setAttribute('role','status');
-    status.style.display = 'block'; status.textContent = state.status;
-    const credit = D.createElement('small'); credit.style.display = 'block';
-    credit.textContent = 'UK Power Networks, CC BY 4.0; location screening only.';
-    label.append(box,title); group.append(label,status,credit);
-    host.append(group); controls.push({box,status});
-  }
-  function install() {
-    const m = W.__GRIDATLAS_V9_MAP__;
-    if (!m?.addSource) return;
-    if (map !== m) { map = m; map.on('styledata', draw); }
-    const main = D.getElementById('scada-ui-container');
-    if (main?.querySelector('.key-group')) addControl(main);
-    addControl(D.getElementById('fs-curtain-keys'));
-  }
-  NS.ukpnSecondary = Object.freeze({state,validate,setOn,install});
-  const observer = new MutationObserver(install);
-  observer.observe(D.documentElement,{childList:true,subtree:true});
-  const timer = setInterval(() => {install(); if (map && controls.length) clearInterval(timer);},250);
-  install();
+  W.fetch = async function(input,init) {
+    const url = new URL(typeof input==='string'?input:input.url||input.href,W.location.href);
+    if (url.origin!==W.location.origin || url.pathname!==ROUTE) return previousFetch(input,init);
+    if (init?.signal?.aborted) throw new DOMException('Aborted','AbortError');
+    // Headers first, as in the streaming Parquet bridge; native hydrateLayer owns the UI.
+    return new Response(new ReadableStream({start(controller){
+      pending ||= load().finally(()=>{pending=null;});
+      pending.then(fc=>{controller.enqueue(new TextEncoder().encode(JSON.stringify(fc)));controller.close();},
+        error=>controller.error(error));
+    }}),{headers:{'Content-Type':'application/geo+json','X-GridAtlas-Data-Plane':'PINNED_UKPN_ARCHIVE'}});
+  };
+  W.__GRIDATLAS_MODULES__ ||= {};
+  W.__GRIDATLAS_MODULES__.ukpnSecondary = Object.freeze({normalize,unpack,extend,archive:ARCHIVE,sha256:SHA,source:SOURCE});
 })();

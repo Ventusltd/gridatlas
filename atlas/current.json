@@ -893,14 +893,15 @@
    "slot": "after-cartridge",
    "after": "vicinity-controls-rescue",
    "path": "./modules/202612010912-ukpn-secondary-substations.js",
-   "sha256": "929042164fd3e0c0280c0e2ec4d4093884273a12a8a467d4db4a08dc11d36bac",
-   "bytes": 6180,
+   "sha256": "13e14ea6cd335024699a2d189002234c324aeb0415841eeabf92f02d8405284b",
+   "bytes": 6761,
    "immutable_shell_modified": false,
    "capabilities": [
-    "opt-in-secondary-substation-layer",
-    "verified-snapshot-only",
-    "zoom-14-plus",
-    "no-synthetic-fallback"
+    "native-ukConfig-extension",
+    "original-scada-fullscreen-hydration",
+    "pinned-real-transformer-archive",
+    "deduplicated-site-points",
+    "no-coordinate-inference"
    ]
   }
  ],
@@ -976,7 +977,7 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Draft UKPN secondary substation overlay; authorised data not yet installed; no synthetic fallback.",
+ "composition_note": "UKPN secondary substations candidate: native ukConfig, pinned genuine archive, opt-in; browser and licence validation pending.",
  "superseded_generation": "202611222343",
  "candidate_predecessor": "202611222343",
  "loader": "v2"

@@ -1,70 +1,90 @@
-"""Build a map-ready snapshot from an authorised UKPN Secondary Sites GeoJSON export.
+"""Compile the pinned UKPN source into the existing GridAtlas Parquet contract.
 
-No credentials, raw customer data, or synthetic coordinates are committed.
-Run only after checking the export's redistribution licence and date.
+Source rows are preserved; map points are grouped by exact secondary site FLOC.
+Requires duckdb. Run in a working directory, not an immutable shell.
 """
 import argparse
 import hashlib
 import json
 import math
-from datetime import date
+import zipfile
+from collections import defaultdict
 from pathlib import Path
 
-SOURCE = "UKPN secondary sites"
+SHA = 'c75933d86f4872a5f54712c0a945c283bb9038323a2ae9567df51ba3ce1b75c5'
+SOURCE = 'grid_ukpn_secondary'
+def read_source(path):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
+        raise ValueError('source archive hash mismatch')
+    with zipfile.ZipFile(path) as z:
+        raw = json.loads(z.read('ukpn-secondary-site-transformers.geojson'))
+    assert raw['type'] == 'FeatureCollection' and len(raw['features']) == 74719
+    return raw['features']
 
-def build(raw):
-    if raw.get("type") != "FeatureCollection":
-        raise ValueError("expected GeoJSON FeatureCollection")
-    out, seen = [], set()
-    for feature in raw["features"]:
-        p = feature.get("properties") or {}
-        geometry = feature.get("geometry") or {}
-        c = geometry.get("coordinates")
-        site = p.get("functionallocation")
-        if not isinstance(site, str) or not site.strip():
-            raise ValueError("missing UKPN functional location")
-        site = site.strip()
-        if site in seen:
-            raise ValueError("duplicate UKPN functional location: " + site)
-        if geometry.get("type") != "Point" or not isinstance(c, list) or len(c) != 2:
-            raise ValueError("missing WGS84 point for " + site)
-        if not all(type(v) in (int, float) and math.isfinite(v) for v in c):
-            raise ValueError("invalid coordinate")
-        if not (-11 <= c[0] <= 3 and 49.5 <= c[1] <= 61.5):
-            raise ValueError("coordinate outside GB bounds")
-        seen.add(site)
-        out.append({"type": "Feature", "id": site,
-                    "geometry": {"type": "Point", "coordinates": c},
-                    "properties": {"site_id": site, "source": SOURCE,
-                                   "asset_class": "secondary_substation"}})
-    if not 1 <= len(out) <= 150000:
-        raise ValueError("invalid site count")
-    return {"type": "FeatureCollection", "features": sorted(out, key=lambda f: f["id"])}
+def compile_sites(rows):
+    sites = defaultdict(list)
+    ids = set()
+    for f in rows:
+        p = f['properties']
+        site, tx = p['secondarysitefunctionallocation'], p['transformerfunctionallocation']
+        assert site and tx and p['dno'] in ('EPN','SPN','LPN')
+        ids.add(tx)
+        sites[site].append(f)
+    assert len(sites) == 56309 and len(ids) == 74712
+    mapped = []
+    points = 0
+    for site, group in sorted(sites.items()):
+        coords = set()
+        dnos = {f['properties']['dno'] for f in group}
+        assert len(dnos) == 1
+        for f in group:
+            g = f['geometry']
+            if g is None:
+                continue
+            c = g['coordinates']
+            assert g['type'] == 'Point' and len(c) == 2 and all(math.isfinite(x) for x in c)
+            assert -11 <= c[0] <= 3 and 49.5 <= c[1] <= 61.5
+            coords.add(tuple(c))
+            points += 1
+        assert len(coords) <= 1
+        if not coords:
+            continue
+        voltage = sorted({f['properties']['primarywinding'] for f in group
+                          if isinstance(f['properties']['primarywinding'], (int,float))
+                          and f['properties']['primarywinding'] > 0})
+        p = dict(name=site, type='Secondary substation (transformer register)',
+                 operator='UK Power Networks ('+next(iter(dnos))+')',
+                 voltage=', '.join(f'{v:g} kV primary' for v in voltage),
+                 transformer_count=len({f['properties']['transformerfunctionallocation'] for f in group}),
+                 source='UK Power Networks secondary site transformers',asset_class='secondary_substation')
+        mapped.append(dict(type='Feature',id=site,geometry=dict(type='Point',coordinates=list(next(iter(coords)))),properties=p))
+    assert len(mapped) == 54558 and points == 56685
+    return mapped
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("export", type=Path)
-    parser.add_argument("--snapshot-date", required=True, type=date.fromisoformat)
-    parser.add_argument("--output", type=Path, default=Path("data"))
-    parser.add_argument("--confirm-redistribution", action="store_true", required=True)
-    args = parser.parse_args()
-    fc = build(json.loads(args.export.read_text(encoding="utf-8-sig")))
-    data = (json.dumps(fc, ensure_ascii=True, separators=(",", ":"), sort_keys=True) + "\n").encode()
-    if len(data) > 30000000:
-        raise ValueError("snapshot exceeds browser byte budget")
-    manifest = {"schema": "gridatlas.ukpn-secondary-sites.v1", "source": SOURCE,
-                "licence": "CC BY 4.0", "snapshot_date": args.snapshot_date.isoformat(),
-                "count": len(fc["features"]), "bytes": len(data),
-                "sha256": hashlib.sha256(data).hexdigest()}
-    args.output.mkdir(parents=True, exist_ok=True)
-    for name, contents in (("ukpn-secondary-sites.geojson", data),
-                           ("ukpn-secondary-sites.manifest.json",
-                            (json.dumps(manifest, indent=2) + "\n").encode())):
-        target = args.output / name
-        temp = target.with_suffix(target.suffix + ".tmp")
-        temp.write_bytes(contents)
-        temp.replace(target)
-    print(json.dumps(manifest, indent=2))
+    p = argparse.ArgumentParser()
+    p.add_argument('archive',type=Path)
+    p.add_argument('--output',type=Path,required=True)
+    a = p.parse_args()
+    rows = read_source(a.archive)
+    mapped = compile_sites(rows)
+    a.output.mkdir(parents=True,exist_ok=True)
+    j=lambda x: json.dumps(x,ensure_ascii=True,separators=(',',':'))
+    geo = a.output/'grid_ukpn_secondary.geojson'
+    geo.write_text(j(dict(type='FeatureCollection',features=mapped))+'\n',encoding='utf-8')
+    import duckdb
+    db=duckdb.connect()
+    db.execute('CREATE TABLE layer(source_id VARCHAR, feature_index BIGINT, feature_id VARCHAR, geometry_json VARCHAR, properties_json VARCHAR)')
+    db.executemany('INSERT INTO layer VALUES (?,?,?,?,?)',[(SOURCE,i,f['id'],j(f['geometry']),j(f['properties'])) for i,f in enumerate(mapped)])
+    out=a.output/'grid_ukpn_secondary.parquet'
+    db.execute("COPY layer TO '"+str(out).replace("'","''")+"' (FORMAT PARQUET, COMPRESSION ZSTD)")
+    assert db.execute('SELECT count(*),count(distinct feature_id) FROM layer').fetchone()==(54558,54558)
+    db.execute('CREATE TABLE transformers(source_row BIGINT, feature_json VARCHAR)')
+    db.executemany('INSERT INTO transformers VALUES (?,?)',[(i,j(f)) for i,f in enumerate(rows)])
+    rawout=a.output/'ukpn_transformers.parquet'
+    db.execute("COPY transformers TO '"+str(rawout).replace("'","''")+"' (FORMAT PARQUET, COMPRESSION ZSTD)")
+    assert db.execute('SELECT count(*) FROM transformers').fetchone()[0]==74719
+    print(j(dict(source_sha256=SHA,source_rows=len(rows),map_rows=len(mapped),artifacts=[dict(path=x.name,bytes=x.stat().st_size,sha256=hashlib.sha256(x.read_bytes()).hexdigest()) for x in (geo,out,rawout)])))
 
-if __name__ == "__main__":
+if __name__=='__main__':
     main()
