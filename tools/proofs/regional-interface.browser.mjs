@@ -29,9 +29,88 @@ try {
     };
     try {
     const readMenu=()=>page.evaluate(()=>({menus:[...document.querySelectorAll('#gridatlas-menu-bar .gm-panel')].map(n=>n.id),controls:[...document.querySelectorAll('#scada-ui-container input[data-layer-id]')].filter(n=>n.dataset.layerId!=='ukpn_secondary').map(n=>[n.dataset.layerId,n.disabled]),search:!!document.querySelector('#search-input')}));
+
+    // Compare the working release and candidate by real menu interactions, not
+    // merely by the presence of hidden panels. Platform boundaries are labelled.
+    const verifyFileAndMenus=async()=>{
+      const titles=page.locator('#gridatlas-menu-bar .gm-title');
+      const names=await titles.allTextContents();
+      assert.deepEqual(names,['File','Edit','View','Scope','Grid','About']);
+      const open=async(name)=>{
+        const title=page.getByRole('button',{name,exact:true}).and(titles);
+        assert.equal(await title.count(),1);
+        if(await title.getAttribute('aria-expanded')!=='true')await title.click();
+        const panelId=await title.getAttribute('aria-controls');
+        const panel=page.locator('#'+panelId);
+        assert.equal(await title.getAttribute('aria-expanded'),'true');
+        assert.equal(await panel.isVisible(),true);
+        assert.equal(await panel.getAttribute('aria-labelledby'),await title.getAttribute('id'));
+        assert.equal(await page.locator('#gridatlas-menu-bar .gm-panel:not([hidden])').count(),1);
+        const bounds=await panel.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,vw:innerWidth,vh:innerHeight};
+        });
+        assert.ok(bounds.width>0&&bounds.height>0&&bounds.x>=-1&&bounds.y>=-1&&bounds.right<=bounds.vw+1&&bounds.bottom<=bounds.vh+1, name+' panel outside viewport '+JSON.stringify(bounds));
+        return {title,panel};
+      };
+      const closed=async(title,panel)=>{
+        assert.equal(await title.getAttribute('aria-expanded'),'false');
+        assert.equal(await panel.isVisible(),false);
+      };
+      for(const name of names){
+        const {title,panel}=await open(name);
+        await title.click();
+        await closed(title,panel);
+        await open(name);
+        await title.focus();
+        await page.keyboard.press('Escape');
+        await closed(title,panel);
+      }
+      const ids=['gridatlas-export-print','gridatlas-export-pdf','gridatlas-export-image','gridatlas-teleprint-pdf','gridatlas-teleprint-source'];
+      for(const id of ids)await page.locator('#'+id).waitFor({state:'attached',timeout:60000});
+      const {panel}=await open('File');
+      const controls=await panel.evaluate((el,ids)=>[...el.querySelectorAll('button')].filter(b=>ids.includes(b.id)).map(b=>({id:b.id,label:b.textContent.trim(),disabled:b.disabled})),ids);
+      assert.equal(controls.length,ids.length);
+      assert.ok(controls.every(c=>c.label&&!c.disabled));
+      // The OS print dialog is the mocked boundary; production click handler,
+      // capture preparation and afterprint cleanup remain active.
+      await page.evaluate(()=>{
+        window.__regionalPrintCalls=0;
+        window.print=()=>{window.__regionalPrintCalls++;window.dispatchEvent(new Event('afterprint'));};
+      });
+      await panel.locator('#gridatlas-export-print').click();
+      await page.waitForFunction(()=>window.__regionalPrintCalls===1,null,{timeout:30000});
+      assert.equal(await page.evaluate(()=>document.body.classList.contains('gridatlas-print-raster')),false);
+      // Simulate a denied screen-share permission, not a successful PDF capture.
+      await page.evaluate(()=>{
+        window.__regionalCaptureCalls=0;
+        const deny=async()=>{window.__regionalCaptureCalls++;throw new DOMException('Permission denied','NotAllowedError');};
+        if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{}});
+        Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:deny});
+      });
+      await open('File');
+      await page.locator('#gridatlas-teleprint-pdf').click();
+      await page.waitForFunction(()=>document.querySelector('#gridatlas-teleprint-status')?.textContent.includes('Screen capture was not allowed'),null,{timeout:30000});
+      assert.equal(await page.evaluate(()=>window.__regionalCaptureCalls),1);
+      // Real source delivery: compare downloaded bytes to the app's own panel.
+      await open('File');
+      const downloadWait=page.waitForEvent('download',{timeout:120000});
+      await page.locator('#gridatlas-teleprint-source').click();
+      const download=await downloadWait;
+      const source=fs.readFileSync(await download.path(),'utf8');
+      assert.match(download.suggestedFilename(),/\.txt$/i);
+      assert.ok(source.length>10000,'source delivery unexpectedly small');
+      const copy=page.locator('[data-teleprint="copy"]');
+      await copy.waitFor({state:'visible',timeout:30000});
+      const sourceBox=copy.locator('../..');
+      assert.equal(await sourceBox.locator('textarea').inputValue(),source.replace(/\r\n?/g,'\n'));
+      await sourceBox.getByRole('button',{name:'Close',exact:true}).click();
+      return {names,controls,printBoundary:'mocked window.print',pdfBoundary:'mocked permission denial',sourceBytes:Buffer.byteLength(source),sourceDelivery:'real download equals panel'};
+    };
     await page.goto(base+'/atlas/v/202611222343/',{waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(()=>document.querySelectorAll('#gridatlas-menu-bar .gm-panel').length===6 && document.querySelector('#scada-ui-container input[data-layer-id="11kv"]'),null,{timeout:120000});
     const baseline=await readMenu();
+    const baselineFile=await verifyFileAndMenus();
     await capture('v9197');
     stage='V9.198 historical comparison';
     await page.goto(base+'/atlas/v/202612010912/',{waitUntil:'domcontentloaded',timeout:90000});
@@ -55,6 +134,8 @@ try {
     const candidateMenu=await readMenu();
     await capture('candidate-initial');
     assert.deepEqual(candidateMenu,baseline,'existing native controls and menus differ from V9.197');
+    const candidateFile=await verifyFileAndMenus();
+    assert.deepEqual(candidateFile.controls,baselineFile.controls,'File control identities, order or labels changed');
     assert.equal(await page.locator('[data-ukpn-zoom-hint]').count(),0);
     const startupMs=Date.now()-began;
     const heapStartup=await memory();
@@ -148,7 +229,7 @@ try {
     assert.equal(detailDownloads,1);assert.equal(zipDownloads,0);
     const heapAfterCycles=await memory();
     const dataPlane=await page.evaluate(()=>window.__GRIDATLAS_UKPN_DATA__);
-    receipts.push({viewport,startupMs,hydrationMs,downloads,parquetContentLength:bytes,detailDownloads,zipDownloads,dataPlane,heapStartup,heapHydrated,heapDetails,heapAfterCycles,memoryScope:cdp?'Chromium page JS/V8 heap only; excludes complete worker/GPU/OS footprint':'Unavailable in WebKit',rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false,baselineMenu:baseline,historicalMenu,candidateMenu});
+    receipts.push({viewport,startupMs,hydrationMs,downloads,parquetContentLength:bytes,detailDownloads,zipDownloads,dataPlane,heapStartup,heapHydrated,heapDetails,heapAfterCycles,memoryScope:cdp?'Chromium page JS/V8 heap only; excludes complete worker/GPU/OS footprint':'Unavailable in WebKit',rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false,baselineFile,candidateFile,baselineMenu:baseline,historicalMenu,candidateMenu});
     } catch(error) {
       console.error('REGIONAL ACCEPTANCE FAILURE '+JSON.stringify({stage,viewport,message:error.message}));
       await capture('failure').catch(captureError=>console.error('Failure capture: '+captureError.message));
