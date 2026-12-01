@@ -980,5 +980,14 @@
  "composition_note": "UKPN secondary substations candidate: native ukConfig, pinned genuine archive, opt-in; browser and licence validation pending.",
  "superseded_generation": "202611222343",
  "candidate_predecessor": "202611222343",
- "loader": "v2"
+ "loader": "v2",
+ "parent_generation": "202611222343",
+ "version": "v9.198",
+ "note": "Add one opt-in native UKPN secondary layer; production remains at accepted predecessor until validation.",
+ "acceptance": {
+  "full_application_copies_created": 0,
+  "status": "pending_browser_acceptance",
+  "physical_iphone_safari": "unverified"
+ },
+ "candidate_status": "CI_PENDING"
 }

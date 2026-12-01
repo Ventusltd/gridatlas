@@ -30,3 +30,11 @@ assert.equal(new Set(fc.features.map(f=>f.id)).size,54558);
 assert.ok(fc.features.every(f=>f.geometry.type==='Point'));
 assert.ok(fc.features.every(f=>!Object.hasOwn(f.properties,'capacity')));
 console.log('UKPN native config and real archive: 14 assertions passed.');
+
+const candidate=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202612010912/current.json',import.meta.url),'utf8'));
+const predecessor=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202611222343/current.json',import.meta.url),'utf8'));
+assert.deepEqual(candidate.cartridges.slice(0,-1),predecessor.cartridges);
+assert.deepEqual(candidate.cartridge_order,[...predecessor.cartridge_order,'ukpn-secondary-substations']);
+assert.equal(createHash('sha256').update(source).digest('hex'),candidate.cartridges.at(-1).sha256);
+assert.equal(fs.readFileSync(new URL('../secondary/src/202612010912-native-layer.js',import.meta.url),'utf8'),source);
+console.log('PASS exact predecessor pins and deterministic source bytes');

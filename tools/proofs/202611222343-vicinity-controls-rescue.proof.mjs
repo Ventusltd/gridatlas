@@ -15,6 +15,14 @@ if(live.generation==='202611280016'){
  assert.equal(addition.id,'vicinity-legal-evidence');
  assert.equal(addition.after,'vicinity-controls-rescue');
  assert.equal(addition.sha256,'82a99b2522164a3ea928b3a3434728fd1191d0032bdc77ef850e15a6c48226c7');
+}else if(live.generation==='202612010912'){
+ assert.equal(live.previous_generation,current.generation);
+ assert.deepEqual(live.cartridges.slice(0,-1),current.cartridges,'all nine predecessor cartridge descriptors stay exact');
+ assert.deepEqual(live.cartridge_order,[...current.cartridge_order,'ukpn-secondary-substations']);
+ const addition=live.cartridges.at(-1);
+ assert.equal(addition.id,'ukpn-secondary-substations');
+ assert.equal(addition.after,'vicinity-controls-rescue');
+ assert.equal(crypto.createHash('sha256').update(read('atlas/modules/202612010912-ukpn-secondary-substations.js')).digest('hex'),addition.sha256);
 }else{
  assert.deepEqual(live,current,'V9.197 live pointer agrees with its immutable cut');
 }
