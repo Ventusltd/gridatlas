@@ -21,6 +21,75 @@ LINE = """() => {
  && order.indexOf(id)>order.indexOf('l-11kv');
 }"""
 
+def check_asset_actions(page):
+    # Actual UKPN source and Grid Engine; GPS is the sole simulated sensor.
+    page.evaluate("""() => {
+      const m=window.__GRIDATLAS_V9_MAP__;
+      const first=m.getSource('src-ukpn_secondary').serialize().data.features[0];
+      m.jumpTo({center:first.geometry.coordinates,zoom:16});
+      window.__GRIDATLAS_NEON_LINKS__?.enableSubstationLayer?.();
+    }""")
+    page.wait_for_function("""() => {
+      const e=window.__GRIDATLAS_NEON_LINKS__;
+      return e?.substations?.some(n=>n.at?.length===2 && n.kv?.some?.(v=>v>=33));
+    }""",timeout=120000)
+    hit=page.wait_for_function("""() => {
+      const m=window.__GRIDATLAS_V9_MAP__,c=m.getCanvas(),r=c.getBoundingClientRect();
+      if(m.isMoving())return false;
+      for(const f of m.queryRenderedFeatures({layers:['l-ukpn_secondary']})){
+        const p=m.project(f.geometry.coordinates),x=r.left+p.x,y=r.top+p.y;
+        if(x<8||y<8||x>innerWidth-8||y>innerHeight-8||document.elementFromPoint(x,y)!==c)continue;
+        if(m.queryRenderedFeatures(p,{layers:['l-ukpn_secondary']})[0]?.properties?.name!==f.properties.name)continue;
+        return {x,y,site:f.properties.name};
+      }
+      return false;
+    }""",timeout=60000).json_value()
+    page.mouse.click(hit['x'],hit['y'])
+    card=page.locator('[data-ukpn-detail][data-site]')
+    expect(card).to_have_attribute('data-site',hit['site'],timeout=15000)
+    actions=card.locator('[data-satnav-asset-actions]')
+    engine=actions.get_by_role('button',name='Ventus Grid Engine',exact=True)
+    expect(engine).to_be_visible(timeout=15000)
+    engine.click()
+    picks=actions.get_by_role('button',name='Use this destination',exact=True)
+    expect(picks.first).to_be_visible(timeout=15000)
+    target=page.evaluate("""site => {
+      const s=document.querySelector('#satnav-compact').satnavSurvey;
+      const m=s.getMap(),e=window.__GRIDATLAS_NEON_LINKS__;
+      const f=m.getSource('src-ukpn_secondary').serialize().data.features.find(f=>String(f.id)===site);
+      const origin=f.geometry.coordinates;
+      const distance=typeof e.measure?.distanceKm==='function' ? (...args)=>e.measure.distanceKm(...args) : (...args)=>globalThis.VentusGridCompute.distanceKm(...args);
+      return e.substations.filter(n=>n.at?.length===2 && n.at.every(Number.isFinite) && n.kv?.some?.(v=>Number.isFinite(v)&&v>=33))
+        .map(n=>({name:String(n.name||'Unnamed mapped substation'),at:n.at,km:distance(...origin,...n.at)}))
+        .filter(n=>Number.isFinite(n.km)&&n.km>0).sort((a,b)=>a.km-b.km||a.name.localeCompare(b.name))[0];
+    }""",hit['site'])
+    assert target and target['km']>0
+    expect(picks.first.locator('..')).to_contain_text(target['name'])
+    get_plan="document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()"
+    previous=page.evaluate(get_plan)
+    # Real destination; simulated pedestrian position approximately 111 m away.
+    near=[target['at'][0],target['at'][1]+.001]
+    page.evaluate("at=>window.__lineGpsTest.emit(at,75)",near)
+    picks.first.click()
+    assert page.evaluate(get_plan)==previous
+    assert page.evaluate('window.__lineGpsTest.records')=={'starts':[1],'stops':[]}
+    page.evaluate("at=>window.__lineGpsTest.emit(at,4)",near)
+    picks.first.click()
+    page.wait_for_function("""at=>JSON.stringify(document.querySelector('#satnav-compact').satnavSurvey.getEndpoints())===JSON.stringify(at)""",
+                           arg=[near,target['at']],timeout=15000)
+    page.wait_for_function(LINE,timeout=15000)
+    assert page.evaluate('window.__lineGpsTest.records')=={'starts':[1],'stops':[]}
+    assert page.evaluate("document.querySelector('#satnav-compact').satnavSurvey.isTracking()")
+    actions.get_by_role('button',name='Vicinity',exact=True).click()
+    vicinity=page.get_by_role('group',name='Selected vicinity asset')
+    expect(vicinity).to_contain_text('UKPN secondary',timeout=60000)
+    expect(vicinity).to_contain_text(hit['site'])
+    assert page.evaluate(get_plan)==[near,target['at']]
+    assert page.evaluate('window.__lineGpsTest.records')=={'starts':[1],'stops':[]}
+    page.wait_for_function(LINE,timeout=15000)
+    print('Real UKPN card, Grid Engine destination transfer and secondary Vicinity: PASS',flush=True)
+
+
 def check(browser, engine, viewport):
     with browser.new_context(viewport=viewport, is_mobile=True, has_touch=True) as ctx:
         ctx.add_init_script(compact['GPS_SPY'])
@@ -59,8 +128,10 @@ def check(browser, engine, viewport):
             page.locator('#satnav-'+key).tap()
             assert not page.locator('#scada-ui-container input[data-layer-id="'+native+'"]').is_checked()
             page.wait_for_function(LINE,timeout=15000)
+        page.locator('#satnav-ukpn').tap()
         page.locator('#satnav-infrastructure summary').tap()
-        page.locator('#satnav-walk-stop').tap()
+        check_asset_actions(page)
+        page.locator('#satnav-walk-stop').evaluate('el=>el.click()')
         assert page.evaluate('window.__lineGpsTest.records') == {'starts':[1],'stops':[1]}
         print(f'{engine} {viewport}: combined candidate, native layer hydration, protected direct line and one GPS watch PASS',flush=True)
 
