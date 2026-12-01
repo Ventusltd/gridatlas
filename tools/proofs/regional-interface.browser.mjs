@@ -17,14 +17,31 @@ try {
     const context=await browser.newContext({viewport,isMobile:viewport.width<1000,hasTouch:viewport.width<1000,reducedMotion:'reduce'});
     const page=await context.newPage();
     const base='http://127.0.0.1:'+server.address().port;
+    const diagnostics=[];
+    let stage='V9.197 baseline';
+    page.on('pageerror',error=>diagnostics.push({stage,event:'pageerror',message:error.message}));
+    page.on('console',message=>{if(message.type()==='error')diagnostics.push({stage,event:'console',message:message.text()});});
+    page.on('requestfailed',request=>diagnostics.push({stage,event:'requestfailed',url:request.url(),message:request.failure()?.errorText}));
+    const capture=async(label)=>{
+      const state=await page.evaluate(()=>({url:location.href,generation:window.__GRIDATLAS_ATLAS__?.generation,router:document.body?.dataset.gridatlasRouter,loader:document.querySelector('#gridatlas-loader')?.textContent,menus:[...document.querySelectorAll('#gridatlas-menu-bar .gm-panel')].map(n=>n.id),controls:[...document.querySelectorAll('#scada-ui-container input[data-layer-id]')].map(n=>({id:n.dataset.layerId,disabled:n.disabled,checked:n.checked})),ukpnLayer:!!window.__GRIDATLAS_V9_MAP__?.getLayer('l-ukpn_secondary'),zoomHints:document.querySelectorAll('[data-ukpn-zoom-hint]').length}));
+      fs.writeFileSync(out+'/'+viewport.width+'-'+label+'.json',JSON.stringify({stage,state,diagnostics},null,2));
+      await page.screenshot({path:out+'/'+viewport.width+'-'+label+'.png',timeout:15000});
+    };
+    try {
     const readMenu=()=>page.evaluate(()=>({menus:[...document.querySelectorAll('#gridatlas-menu-bar .gm-panel')].map(n=>n.id),controls:[...document.querySelectorAll('#scada-ui-container input[data-layer-id]')].filter(n=>n.dataset.layerId!=='ukpn_secondary').map(n=>[n.dataset.layerId,n.disabled]),search:!!document.querySelector('#search-input')}));
     await page.goto(base+'/atlas/v/202611222343/',{waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(()=>document.querySelectorAll('#gridatlas-menu-bar .gm-panel').length===6 && document.querySelector('#scada-ui-container input[data-layer-id="11kv"]'),null,{timeout:120000});
     const baseline=await readMenu();
-    await page.screenshot({path:out+'/'+viewport.width+'-v9197.png'});
+    await capture('v9197');
+    stage='V9.198 historical comparison';
     await page.goto(base+'/atlas/v/202612010912/',{waitUntil:'domcontentloaded',timeout:90000});
-    await page.waitForFunction(()=>document.querySelectorAll('#gridatlas-menu-bar .gm-panel').length===6 && document.querySelector('#scada-ui-container input[data-layer-id="ukpn_secondary"]'),null,{timeout:120000});
-    await page.screenshot({path:out+'/'+viewport.width+'-v9198.png'});
+    // V9.198 is the known defective comparator, not the interface oracle.
+    // Require its genuine native layer/control readiness (the inherited UKPN test),
+    // then record the actual menu state even when it differs from V9.197.
+    await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getLayer('l-ukpn_secondary')&&document.querySelector('#scada-ui-container input[data-layer-id="ukpn_secondary"]')&&document.querySelector('#fs-curtain-keys input[data-layer-id="ukpn_secondary"]'),null,{timeout:120000});
+    await capture('v9198');
+    const historicalMenu=await readMenu();
+    stage='corrected candidate';
     let downloads=0, bytes=0, detailDownloads=0, zipDownloads=0;
     page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.endsWith(archive)) downloads++;if(p.endsWith(transformer))detailDownloads++;if(p.endsWith(oldArchive))zipDownloads++;});
     const cdp=engine==='chromium'?await context.newCDPSession(page):null;
@@ -35,7 +52,9 @@ try {
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getLayer('l-ukpn_secondary')&&document.querySelector('#scada-ui-container input[data-layer-id="ukpn_secondary"]')&&document.querySelector('#fs-curtain-keys input[data-layer-id="ukpn_secondary"]'),null,{timeout:120000});
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getSource('src-400')&&window.__GRIDATLAS_V9_MAP__.isSourceLoaded('src-400'),null,{timeout:120000});
     await page.waitForFunction(()=>document.querySelectorAll('#gridatlas-menu-bar .gm-panel').length===6,null,{timeout:120000});
-    assert.deepEqual(await readMenu(),baseline,'existing native controls and menus differ from V9.197');
+    const candidateMenu=await readMenu();
+    await capture('candidate-initial');
+    assert.deepEqual(candidateMenu,baseline,'existing native controls and menus differ from V9.197');
     assert.equal(await page.locator('[data-ukpn-zoom-hint]').count(),0);
     const startupMs=Date.now()-began;
     const heapStartup=await memory();
@@ -129,8 +148,12 @@ try {
     assert.equal(detailDownloads,1);assert.equal(zipDownloads,0);
     const heapAfterCycles=await memory();
     const dataPlane=await page.evaluate(()=>window.__GRIDATLAS_UKPN_DATA__);
-    receipts.push({viewport,startupMs,hydrationMs,downloads,parquetContentLength:bytes,detailDownloads,zipDownloads,dataPlane,heapStartup,heapHydrated,heapDetails,heapAfterCycles,memoryScope:cdp?'Chromium page JS/V8 heap only; excludes complete worker/GPU/OS footprint':'Unavailable in WebKit',rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false});
-    await context.close();
+    receipts.push({viewport,startupMs,hydrationMs,downloads,parquetContentLength:bytes,detailDownloads,zipDownloads,dataPlane,heapStartup,heapHydrated,heapDetails,heapAfterCycles,memoryScope:cdp?'Chromium page JS/V8 heap only; excludes complete worker/GPU/OS footprint':'Unavailable in WebKit',rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false,baselineMenu:baseline,historicalMenu,candidateMenu});
+    } catch(error) {
+      console.error('REGIONAL ACCEPTANCE FAILURE '+JSON.stringify({stage,viewport,message:error.message}));
+      await capture('failure').catch(captureError=>console.error('Failure capture: '+captureError.message));
+      throw error;
+    } finally {await context.close();}
   }
   console.log('UKPN browser PASS '+JSON.stringify(receipts));
 } finally {
