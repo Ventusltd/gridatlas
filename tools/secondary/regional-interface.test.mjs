@@ -34,7 +34,15 @@ test('regional engine preserves the exact assembled production predecessor outsi
   const before=predecessor.indexOf(start), after=predecessor.indexOf(end);
   assert.ok(before>=0&&after>before);
   assert.ok(engine.startsWith(predecessor.slice(0,before)));
-  assert.ok(engine.endsWith(predecessor.slice(after)));
+  // Only the explicit inventory contract may change after the acquisition section.
+  const restored=engine.replace('var EXPECTED_ENGINE_LAYERS = 61;','var EXPECTED_ENGINE_LAYERS = 60;')
+    .replace('var EXPECTED_LAYER_CONTROLS = 64;','var EXPECTED_LAYER_CONTROLS = 63;')
+    .replace("        && unique.has('engine:ukpn_secondary')\n",'')
+    .replace('menu not installed: expected 61 engine + 3 Pipeline News layer controls; found ','menu not installed: expected 60 engine + 3 Pipeline News layer controls; found ');
+  assert.ok(restored.endsWith(predecessor.slice(after)));
+  assert.match(engine,/var EXPECTED_ENGINE_LAYERS = 61;/);
+  assert.match(engine,/var EXPECTED_LAYER_CONTROLS = 64;/);
+  assert.match(engine,/unique\.has\('engine:ukpn_secondary'\)/);
   assert.equal(engine,patchNativeEngine(predecessor));
 });
 function harness(){
