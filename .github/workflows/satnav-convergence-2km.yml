@@ -1,0 +1,23 @@
+name: SatNav convergence isolated proof
+on:
+  pull_request:
+    paths:
+      - 'tools/satnav/guidance/*convergence*'
+      - 'tools/satnav/walk/*convergence*'
+      - 'atlas/modules/satnav-convergence*'
+      - '.github/workflows/satnav-convergence-2km.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/satnav/guidance/convergence-2km.test.mjs
+      - run: |
+          node --check atlas/modules/satnav-convergence-2km-waypoint-map.js
+          node --check atlas/modules/satnav-convergence-2km-gate-walk.js
