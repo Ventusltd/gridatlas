@@ -67,3 +67,62 @@ test('deselection before threshold and queue-time eligibility changes',async()=>
 test('unrelated native layers retain immediate acquisition',async()=>{
   const h=harness();h.toggle('solar',true);await h.drain();assert.deepEqual(h.requests,['solar']);
 });
+
+test('generated UKPN card defers detailed queries to zoom 16 and rejects stale selection results',async()=>{
+  const makeElement=()=>({
+    dataset:{},style:{},children:[],textContent:'',isConnected:true,
+    appendChild(child){this.children.push(child);return child;},
+    replaceChildren(){for(const child of this.children)child.isConnected=false;this.children=[];},
+    setAttribute(){}
+  });
+  const site=id=>({id,geometry:{coordinates:[0.1,51.5]},properties:{transformer_count:1}});
+  const features=[site('A'),site('B')];
+  const requests=[],events=new Map();
+  let zoom=7,visible=true,closed=0;
+  const makePopup=id=>{
+    const node=makeElement();
+    node.textContent='Secondary substation (transformer register)';
+    const heading={textContent:id};
+    node.querySelector=selector=>selector==='b'?heading:node.children.find(child=>child.dataset.ukpnDetail==='1');
+    return node;
+  };
+  let popup=makePopup('A');
+  const map={
+    getContainer:()=>({querySelector:()=>popup}),
+    getZoom:()=>zoom,getLayer:()=>({}),
+    getLayoutProperty:()=>visible?'visible':'none',
+    getSource:()=>({serialize:()=>({data:{features}})}),
+    on:(event,fn)=>events.set(event,fn)
+  };
+  const W={
+    document:{createElement:makeElement},__GRIDATLAS_V9_MAP__:map,
+    __GRIDATLAS_MODULES__:{ukpnSecondary:{detailsFor(id){return new Promise(resolve=>requests.push({id,resolve}));}}},
+    setTimeout:fn=>fn(),_closePopupKeepShape:()=>{closed++;}
+  };
+  vm.runInNewContext(card,{window:W});
+  const click=()=>events.get('click')();
+  const changeZoom=value=>{zoom=value;events.get('zoomend')();};
+  const getCard=()=>popup.querySelector('[data-ukpn-detail]');
+  const flatten=node=>[node.textContent,...node.children.flatMap(flatten)].join(' ');
+  click();
+  assert.equal(getCard().dataset.site,'A');
+  assert.equal(getCard().dataset.level,'summary');
+  assert.equal(requests.length,0);
+  changeZoom(15.99);assert.equal(requests.length,0);
+  changeZoom(16);assert.equal(requests.length,1);
+  const old=getCard(), oldDetails=old.children.find(child=>child.textContent.includes('Loading transformer'));
+  old.isConnected=false;
+  popup=makePopup('B');click();
+  assert.deepEqual(requests.map(r=>r.id),['A','B']);
+  requests[0].resolve([['A-TRANSFORMER',11,0.4,500,400]]);
+  await Promise.resolve();await Promise.resolve();
+  assert.doesNotMatch(flatten(oldDetails),/A-TRANSFORMER/);
+  assert.doesNotMatch(flatten(getCard()),/A-TRANSFORMER/);
+  requests[1].resolve([['B-TRANSFORMER',11,0.4,500,400]]);
+  await Promise.resolve();await Promise.resolve();
+  assert.match(flatten(getCard()),/B-TRANSFORMER/);
+  changeZoom(15);assert.equal(getCard().dataset.level,'summary');
+  assert.doesNotMatch(flatten(getCard()),/B-TRANSFORMER/);
+  assert.equal(requests.length,2);
+  visible=false;click();assert.equal(closed,1);
+});
