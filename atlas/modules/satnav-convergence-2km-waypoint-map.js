@@ -288,9 +288,9 @@ void async function () {
       button.setAttribute('aria-pressed',String(Boolean(input?.checked)));
     }
     const available = nativeLayers.filter(([key]) => !controls[key].disabled).length;
-    const selected = nativeLayers.some(([key]) => controls[key].getAttribute('aria-pressed') === 'true');
+    const deferred = nativeLayers.filter(([key,id]) => !controls[key].disabled && controls[key].getAttribute('aria-pressed') === 'true' && map.getZoom() < (map.getLayer('l-'+id).minzoom ?? 0));
     updateText(controls['layer-status'], !available ? 'Infrastructure unavailable in this composition'
-      : selected && map.getZoom() < 7 ? 'Selected layers appear from zoom 7 in the regional candidate'
+      : deferred.length ? 'Selected layers appear at zoom '+Math.min(...deferred.map(([,id])=>map.getLayer('l-'+id).minzoom))+' or higher'
       : available < nativeLayers.length ? 'Some layers are unavailable in this composition' : '');
   }
   for (const [key,id] of nativeLayers) controls[key].onclick = () => {
@@ -484,13 +484,19 @@ void async function () {
       });
       return el;
     };
-    actions.append(button('Ventus Grid Engine', () => {
-      output.replaceChildren();
+    const selectedOrigin = () => {
       const source = map.getSource('src-ukpn_secondary');
       const feature = source?.serialize()?.data?.features?.find(f => String(f.id) === site);
-      const origin = feature?.geometry?.coordinates;
+      return feature?.geometry?.type === 'Point' ? feature.geometry.coordinates : null;
+    };
+    actions.append(button('Ventus Grid Engine', () => {
+      output.replaceChildren();
+      const origin = selectedOrigin();
       const engine = window.__GRIDATLAS_NEON_LINKS__;
-      const distance = globalThis.VentusGridCompute?.distanceKm;
+      const distance = typeof engine?.measure?.distanceKm === 'function'
+        ? (...args) => engine.measure.distanceKm(...args)
+        : typeof globalThis.VentusGridCompute?.distanceKm === 'function'
+          ? (...args) => globalThis.VentusGridCompute.distanceKm(...args) : null;
       if (!origin || !engine?.substations?.length || typeof distance !== 'function') {
         output.textContent = 'Grid Engine data not ready; try again'; return;
       }
@@ -509,6 +515,18 @@ void async function () {
         }));
         output.append(row);
       }
+    }), button('Vicinity', () => {
+      const origin = selectedOrigin();
+      const engine = window.__GRIDATLAS_MODULES__?.ukOfftakers;
+      if (!origin || typeof engine?.openSecondaryVicinity !== 'function') {
+        output.textContent = 'Secondary Vicinity is not available in this composition'; return;
+      }
+      if (!engine.openSecondaryVicinity({site,at:origin})) {
+        output.textContent = 'Vicinity not ready; try again'; return;
+      }
+      // Existing map, GPS watch and plan remain active; only screening UI opens.
+      notice = 'Vicinity opened for '+site;
+      render();
     }), output);
     card.append(actions);
   }
