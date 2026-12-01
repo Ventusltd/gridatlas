@@ -893,8 +893,8 @@
    "slot": "after-cartridge",
    "after": "vicinity-controls-rescue",
    "path": "../../modules/202612010912-ukpn-secondary-substations.js",
-   "sha256": "683e8e9fbd0fff4aea8341418c5639960e2e63494da18d41b6f738eb40f3812a",
-   "bytes": 9604,
+   "sha256": "182bdd4ea1b014317cb656bac573ec09db3b42ae7da3a538e0690c5f5084c4ce",
+   "bytes": 13003,
    "immutable_shell_modified": false,
    "capabilities": [
     "native-ukConfig-extension",
@@ -904,7 +904,9 @@
     "no-coordinate-inference",
     "deferred-native-checkbox-hydration-at-zoom-14",
     "queue-time-acquisition-recheck",
-    "historical-osm-quarantine-visible"
+    "historical-osm-quarantine-visible",
+    "native-card-transformer-details-at-zoom-16",
+    "visible-ukpn-source-attribution"
    ]
   }
  ],

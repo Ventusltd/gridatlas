@@ -56,12 +56,33 @@ try {
       map.jumpTo({center:first.geometry.coordinates,zoom:16});
     });
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.queryRenderedFeatures({layers:['l-ukpn_secondary']}).length>0,null,{timeout:60000});
+    // Click a real rendered feature through the browser, not through a DOM toggle.
+    const click=await page.evaluate(()=>{
+      const map=window.__GRIDATLAS_V9_MAP__, f=map.queryRenderedFeatures({layers:['l-ukpn_secondary']})[0];
+      const p=map.project(f.geometry.coordinates), rect=map.getCanvas().getBoundingClientRect();
+      return {x:rect.left+p.x,y:rect.top+p.y};
+    });
+    await page.mouse.click(click.x,click.y);
+    await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail][data-level="full"]'),null,{timeout:15000});
+    const detail=page.locator('[data-ukpn-detail]');
+    assert.match(await detail.innerText(),/Transformer count/);
+    assert.match(await detail.innerText(),/ONAN rating/);
+    assert.match(await detail.innerText(),/CC BY 4.0/);
+    await zoomTo(15);
+    await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail][data-level="summary"]'));
+    assert.doesNotMatch(await detail.innerText(),/ONAN rating/);
     await zoomTo(13.99);
+    await page.waitForFunction(()=>!document.querySelector('[data-ukpn-detail]'));
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.queryRenderedFeatures({layers:['l-ukpn_secondary']}).length===0);
     assert.equal(downloads,1);
     await zoomTo(16);
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.queryRenderedFeatures({layers:['l-ukpn_secondary']}).length>0);
     assert.equal(downloads,1,'zoom revisit must reuse validated native source');
+    for(const z of [6,11,13,14,15,16,18,6,14,16,18,13,16]){
+      await zoomTo(z);
+      if(z<14)await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.queryRenderedFeatures({layers:['l-ukpn_secondary']}).length===0);
+      assert.equal(downloads,1,'zoom cycle must not reacquire archive');
+    }
     await page.evaluate(()=>window.enterFullscreen());
     await page.waitForFunction(()=>document.body.classList.contains('fs-active'));
     await page.evaluate(()=>document.getElementById('fs-curtain-tab').click());
@@ -73,7 +94,7 @@ try {
     assert.equal(downloads,1,'repeat activation must not reacquire archive');
     assert.equal(await page.evaluate(()=>window.__GRIDATLAS_V9_MAP__.getLayoutProperty('l-ukpn_secondary','visibility')),'visible');
     await page.screenshot({path:out+'/'+viewport.width+'.png'});
-    receipts.push({viewport,startupMs,hydrationMs,downloads,archiveContentLength:bytes,rendered:true,mirroredControls:true,physicalSafari:false});
+    receipts.push({viewport,startupMs,hydrationMs,downloads,archiveContentLength:bytes,rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false});
     await context.close();
   }
   console.log('UKPN browser PASS '+JSON.stringify(receipts));
