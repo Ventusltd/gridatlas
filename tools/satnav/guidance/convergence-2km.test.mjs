@@ -1,0 +1,61 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as maths from '../vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/vendor/grid-distance-maths/src/geodesy.mjs';
+import {classifyDirectLeg,directLegGeometry,reconcileNavigationLayers} from './convergence-2km.mjs';
+import {createWaypointGuidance} from './ordered-convergence-2km.mjs';
+import {createDirectWalk} from '../walk/direct-convergence-2km.mjs';
+const from = [-0.4,51.55];
+const to = metres => maths.destinationPoint(...from,metres/1000,90);
+for (const m of [999,1000,1001,1999,2000,2001]) {
+  test('direct-leg boundary '+m+' m',()=>{
+    const end=to(m), leg=classifyDirectLeg(maths,from,end);
+    assert.ok(Math.abs(leg.metres-m)<0.000001);
+    assert.equal(leg.status,m<=2000?'ok':'over-limit');
+    const g=directLegGeometry(maths,from,end);
+    if(m>2000){assert.equal(g,null);return;}
+    assert.deepEqual(g.coordinates[0],from);
+    assert.deepEqual(g.coordinates.at(-1),end);
+    assert.ok(g.coordinates.length<=4);
+    for(let i=1;i<g.coordinates.length;i++) assert.ok(maths.distanceKm(...g.coordinates[i-1],...g.coordinates[i])<=1);
+  });
+}
+test('coincident and antimeridian legs are not drawn incorrectly',()=>{
+  assert.equal(classifyDirectLeg(maths,from,from).status,'coincident');
+  assert.equal(directLegGeometry(maths,from,from),null);
+  assert.equal(classifyDirectLeg(maths,[179.999,0],[-179.999,0]).status,'antimeridian');
+  assert.equal(directLegGeometry(maths,[179.999,0],[-179.999,0]),null);
+});
+const compass={fixQuality:()=> 'usable',guide:(fix,target)=>({distanceM:maths.distanceKm(fix.longitude,fix.latitude,...target.coordinates)*1000,accuracyM:fix.accuracyM,bearingDeg:0})};
+const fix=(at,timestampMs)=>({longitude:at[0],latitude:at[1],accuracyM:3,timestampMs});
+test('2 km ordered leg retains deviation capability and does not falsely arrive',()=>{
+  const walk=createWaypointGuidance(maths,compass);
+  walk.setRoute([{id:'a',coordinate:from},{id:'b',coordinate:to(2000)}]);
+  assert.equal(walk.locate(fix(from,1000),1000).status,'guiding');
+  const mid=walk.locate(fix(to(1000),2000),2000);
+  assert.equal(mid.status,'guiding');
+  assert.equal(mid.deviationAvailable,true);
+  assert.ok(Math.abs(mid.distanceM-1000)<0.001);
+  assert.equal(walk.locate(fix(to(2000),3000),3000).status,'complete');
+});
+test('direct single destination rejects 2001 m and permits 2000 m',()=>{
+  const walk=createDirectWalk(maths,compass);
+  walk.setTargets([{id:'b',coordinate:to(2001)}]);
+  assert.equal(walk.locate(fix(from,1000),1000).status,'over-limit');
+  walk.setTargets([{id:'b',coordinate:to(2000)}]);
+  assert.equal(walk.locate(fix(from,2000),2000).status,'guiding');
+});
+test('reconcile restores navigation visibility and ordering, then is idempotent',()=>{
+  let order=['accuracy','line','gps','secondary','vicinity'],moves=0;
+  const visibility={line:'none'};
+  const map={getLayer:id=>order.includes(id),getStyle:()=>({layers:order.map(id=>({id}))}),
+    getLayoutProperty:id=>visibility[id],setLayoutProperty:(id,k,v)=>visibility[id]=v,
+    moveLayer:id=>{moves++;order=order.filter(x=>x!==id).concat(id);}};
+  assert.equal(reconcileNavigationLayers(map,['accuracy','line','gps']),true);
+  assert.deepEqual(order,['secondary','vicinity','accuracy','line','gps']);
+  assert.equal(visibility.line,'visible');
+  assert.equal(reconcileNavigationLayers(map,['accuracy','line','gps']),false);
+  assert.equal(moves,3);
+  order.push('late-11kv');
+  assert.equal(reconcileNavigationLayers(map,['accuracy','line','gps']),true);
+  assert.deepEqual(order,['secondary','vicinity','late-11kv','accuracy','line','gps']);
+});
