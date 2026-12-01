@@ -1,6 +1,7 @@
 // Source-only candidate; immutable V9.198 inputs remain unchanged.
 // Generate replacement native engine plus separate data/card modules.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -75,9 +76,21 @@ export function assertDataBoundary(source) {
   // Narrow diagnostic: not a sandbox or a substitute for browser tests.
   if (/\b(?:document|querySelector(?:All)?|stopImmediatePropagation|stopPropagation|addEventListener|dispatchEvent)\b|\.\s*(?:checked|disabled|style|innerHTML|appendChild|replaceChildren)\b/.test(source)) throw Error("Data adapter contains protected DOM/control operations");
 }
+// Derive from the exact assembled engine selected by V9.197 and V9.198,
+// not the older immutable shell script. Otherwise the regional replacement
+// silently removes the substation intelligence and all carried modules.
+export function readPinnedEngine(){
+  const atlas=new URL('../../atlas/',import.meta.url);
+  const manifest=JSON.parse(fs.readFileSync(new URL('manifests/202612010912-composition.json',atlas),'utf8'));
+  const entry=manifest.cartridges.find(c=>c.id==='substation-intelligence');
+  if(entry?.path!=='./cartridges/202609062358-substation-intelligence-v9-63.js' || entry.sha256!=='d94b0de50deddac77643325b10fbe490ce44b8c406dbc6c67e6e7cadbdaa8ec6' || entry.replace_script!=='ventus-corev8engine.js') throw Error('Unexpected V9.198 engine pin');
+  const bytes=fs.readFileSync(new URL(entry.path,atlas));
+  if(createHash('sha256').update(bytes).digest('hex')!==entry.sha256) throw Error('Predecessor engine integrity mismatch');
+  return bytes.toString('utf8');
+}
 export function buildRegional(){
   const read=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8');
-  const engine=patchNativeEngine(read('../../atlas/releases/202608300453-atlas-v9/ventus-corev8engine.js'));
+  const engine=patchNativeEngine(readPinnedEngine());
   const {data,card}=splitSecondaryAdapter(read('./src/202612010912-native-layer.js'));
   for(const source of [engine,data,card])new vm.Script(source);
   return {engine,data,card};

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {buildRegional,assertDataBoundary,patchNativeEngine} from './regional-interface.mjs';
+import {buildRegional,assertDataBoundary,patchNativeEngine,readPinnedEngine} from './regional-interface.mjs';
 const {engine,data,card}=buildRegional();
 test('historical menu interference is rejected; new adapter is DOM-free',()=>{
   assert.throws(()=>assertDataBoundary(fs.readFileSync(new URL('./src/202612010912-native-layer.js',import.meta.url),'utf8')));
@@ -24,6 +24,19 @@ test('native registration preserves unrelated rows, both opt-in at zoom 7',()=>{
   assert.equal(W.initVentusMap(result),result);
 });
 test('engine patch refuses unrecognised baseline',()=>assert.throws(()=>patchNativeEngine('invalid')));
+test('regional engine preserves the exact assembled production predecessor outside the acquisition section',()=>{
+  const predecessor=readPinnedEngine();
+  const start='    function handleLayerToggle(layerId, isVisible) {';
+  const end="    map.on('load', () => {\n        buildDOM();";
+  assert.ok(predecessor.includes('substation-intelligence-v9-63'));
+  assert.ok(predecessor.includes('202609031958-menu-bar.js'));
+  assert.ok(predecessor.includes('202609051624-teleprint-controls.js'));
+  const before=predecessor.indexOf(start), after=predecessor.indexOf(end);
+  assert.ok(before>=0&&after>before);
+  assert.ok(engine.startsWith(predecessor.slice(0,before)));
+  assert.ok(engine.endsWith(predecessor.slice(after)));
+  assert.equal(engine,patchNativeEngine(predecessor));
+});
 function harness(){
   let zoom=6.99,requests=[],queue=[],visibility=new Map(),events=new Map();
   const cfg=new Map([['11kv',{url:'old',acquireMinZoom:7}],['ukpn_secondary',{url:'new',acquireMinZoom:7}],['solar',{url:'solar'}]]);
