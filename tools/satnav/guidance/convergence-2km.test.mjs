@@ -113,3 +113,41 @@ test('higher voltage ranking uses supplied calculator and filters invalid or low
   assert.deepEqual(rankHigherVoltage(null,from,maths.distanceKm),[]);
   assert.deepEqual(rankHigherVoltage(nodes,[181,0],maths.distanceKm),[]);
 });
+
+import vm from 'node:vm';
+import {buildSecondaryVicinity} from './secondary-vicinity.mjs';
+test('secondary Vicinity derives from immutable source pins and preserves the existing project entry',()=>{
+  const {engine,focus}=buildSecondaryVicinity();
+  assert.match(engine,/openProjectVicinity,openSecondaryVicinity/);
+  assert.match(focus,/UKPN secondary \(origin\)/);
+  assert.match(engine,/UKPN transformer register/);
+  assert.match(engine,/CC BY 4\.0/);
+  assert.doesNotThrow(()=>new vm.Script(engine));
+  assert.doesNotThrow(()=>new vm.Script(focus));
+});
+test('secondary Vicinity accepts only the actual selected UKPN source feature and preserves map camera',()=>{
+  const {engine}=buildSecondaryVicinity();
+  const start=engine.indexOf('function openSecondaryVicinity(');
+  const end=engine.indexOf('function initProjectSwipe(',start);
+  assert.ok(start>=0&&end>start);
+  const calls=[], at=[-0.4,51.55];
+  const map={getSource:id=>id==='src-ukpn_secondary'?{serialize:()=>({data:{features:[{id:'UKPN-A',geometry:{type:'Point',coordinates:at}}]}})}:null,
+    getCenter:()=>({lng:-0.5,lat:51.6}),getZoom:()=>16};
+  const context={mh:()=>map,NS:{gridScope:{scope:()=>[]}},W:{__GRIDATLAS_NEON_LINKS__:{enableSubstationLayer:()=>{}}},
+    dcc:(...args)=>calls.push(args)};
+  vm.createContext(context);
+  vm.runInContext(engine.slice(start,end),context);
+  const open=context.openSecondaryVicinity;
+  for(const input of [null,{}, {site:'',at},{site:'made-up',at},{site:'UKPN-A',at:[-0.3,51.55]},{site:'UKPN-A',at:[Infinity,51.55]}]) assert.equal(open(input),false);
+  assert.equal(calls.length,0);
+  assert.equal(open({site:'UKPN-A',at}),true);
+  assert.equal(calls.length,1);
+  const [usedMap,record,,options]=calls[0];
+  assert.equal(usedMap,map);
+  assert.equal(record.p.id,'ukpn:UKPN-A');
+  assert.equal(record.p.site_id,'UKPN-A');
+  assert.equal(record.p.origin_kind,'ukpn-secondary');
+  assert.equal('repd_ref' in record.p,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(options.cam)),{center:[-0.5,51.6],zoom:16});
+  assert.notEqual(record.a,at);
+});
