@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612010912",
- "previous_generation": "202611222343",
+ "generation": "202611222343",
+ "previous_generation": "202611222325",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -20,8 +20,7 @@
   "uk-offtakers-overlay",
   "pipeline-vicinity-button",
   "vicinity-focus",
-  "vicinity-controls-rescue",
-  "ukpn-secondary-substations"
+  "vicinity-controls-rescue"
  ],
  "cartridges": [
   {
@@ -884,32 +883,6 @@
     "normal-scada-button-unmodified",
     "visual-open-panel-ci-evidence"
    ]
-  },
-  {
-   "id": "ukpn-secondary-substations",
-   "generation": "202612010912",
-   "version": "v9.198",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "vicinity-controls-rescue",
-   "path": "./modules/202612010912-ukpn-secondary-substations.js",
-   "sha256": "6a10f13e811b9f763f2babb3ec20091a2ee6c063a06ef7f6b6fbcb89904d249b",
-   "bytes": 17134,
-   "immutable_shell_modified": false,
-   "capabilities": [
-    "native-ukConfig-extension",
-    "original-scada-fullscreen-hydration",
-    "pinned-real-transformer-archive",
-    "pinned-map-parquet-shared-duckdb",
-    "lazy-selected-transformer-parquet-query",
-    "deduplicated-site-points",
-    "no-coordinate-inference",
-    "deferred-native-checkbox-hydration-at-zoom-14",
-    "queue-time-acquisition-recheck",
-    "historical-osm-quarantine-visible",
-    "native-card-transformer-details-at-zoom-16",
-    "visible-ukpn-source-attribution"
-   ]
   }
  ],
  "last_known_green": {
@@ -961,15 +934,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612010912-composition.json",
+ "composition_manifest": "./manifests/202611222343-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.198",
- "composition_id": "202612010912-gridatlas-v9.198",
+ "composition_version": "v9.197",
+ "composition_id": "202611222343-gridatlas-v9.197",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -984,8 +957,8 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "UKPN secondary candidate: zoom-aware native activation, historical OSM quarantined; new browser acceptance pending.",
- "superseded_generation": "202611222343",
- "candidate_predecessor": "202611222343",
+ "composition_note": "Owner-reported Layers button inert: V9.196 proved only .scada-wrapper state while fullscreen map uses separate native #fs-curtain. V9.197 routes visible button to original fullscreen curtain; retains normal SCADA toggle, original Grid Engine, A4/PDF and 90-point Vicinity.",
+ "superseded_generation": "202611222325",
+ "candidate_predecessor": "202611222325",
  "loader": "v2"
 }
