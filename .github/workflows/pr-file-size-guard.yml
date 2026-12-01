@@ -657,3 +657,61 @@ jobs:
           name: ukpn-secondary-${{ matrix.browser }}-${{ github.run_id }}
           path: work/ukpn-${{ matrix.browser }}
           retention-days: 14
+
+  # Compare actual pinned predecessor and candidate with the identical harness,
+  # browser installation and runner. No production runtime or manifest changes.
+  ukpn-secondary-comparison:
+    if: github.event.pull_request.head.ref == 'candidate/202612010912-ukpn-secondary-substations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Prepare pinned ZIP predecessor worktree
+        run: |
+          git fetch --depth=1 origin cf8ca53fd2550965f7bd742d4d62302a8b984c8e
+          git worktree add --detach "$RUNNER_TEMP/ukpn-zip" cf8ca53fd2550965f7bd742d4d62302a8b984c8e
+          test "$(git -C "$RUNNER_TEMP/ukpn-zip" rev-parse HEAD)" = "cf8ca53fd2550965f7bd742d4d62302a8b984c8e"
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/ukpn-zip/node_modules"
+          cp tools/proofs/202612010912-ukpn-paired.browser.mjs "$RUNNER_TEMP/ukpn-zip/tools/proofs/"
+          mkdir -p work/ukpn-paired
+      - name: Same-runner ZIP and Parquet benchmark
+        env:
+          UKPN_BROWSER: ${{ matrix.browser }}
+        run: |
+          out="$PWD/work/ukpn-paired"
+          export UKPN_BENCH_OUTPUT="$out/zip.json" UKPN_BENCH_MODE=zip
+          (cd "$RUNNER_TEMP/ukpn-zip" && node tools/proofs/202612010912-ukpn-paired.browser.mjs)
+          export UKPN_BENCH_OUTPUT="$out/parquet.json" UKPN_BENCH_MODE=parquet
+          node tools/proofs/202612010912-ukpn-paired.browser.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const root='work/ukpn-paired/';
+          const zip=JSON.parse(fs.readFileSync(root+'zip.json')), parquet=JSON.parse(fs.readFileSync(root+'parquet.json'));
+          assert.equal(zip.length,4);assert.equal(parquet.length,4);
+          const comparison=zip.map((z,i)=>{
+            const p=parquet[i];
+            assert.deepEqual([z.engine,z.viewport,z.cache,z.site],[p.engine,p.viewport,p.cache,p.site]);
+            return {viewport:z.viewport,cache:z.cache,zipHydrationMs:z.hydrationMs,parquetHydrationMs:p.hydrationMs,hydrationDeltaMs:p.hydrationMs-z.hydrationMs,zipDetailsMs:z.detailsMs,parquetDetailsMs:p.detailsMs,selectedSiteMatches:z.selectedSite===p.selectedSite,zipHeapAfterCycles:z.heapAfterCycles,parquetHeapAfterCycles:p.heapAfterCycles};
+          });
+          fs.writeFileSync(root+'comparison.json',JSON.stringify(comparison,null,2));
+          console.log('UKPN SAME-RUNNER COMPARISON '+JSON.stringify(comparison));
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ukpn-paired-${{ matrix.browser }}-${{ github.run_id }}
+          path: work/ukpn-paired
+          retention-days: 14
