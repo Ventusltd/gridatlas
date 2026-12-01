@@ -446,6 +446,7 @@ group('release-tools', () => {
 });
 
 step('sld-source', ['node', '--test', 'tools/sld/build.test.mjs']);
+step('regional-interface-contract', ['node', '--test', 'tools/secondary/regional-interface.test.mjs']);
 
 // ---------------------------------------------------------------- 9
 // The twin, preservation and the register of keys (tools/twin/, docs/CI.md). Offline here; the data rebuild from the
