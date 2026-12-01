@@ -6,6 +6,60 @@
   const ARCHIVE = 'https://raw.githubusercontent.com/Ventusltd/data-grid-gb/2502549fed826106c70865047a540a170dd68919/ukpn-secondary/ukpn-secondary-site-transformers.zip';
   const SHA = 'c75933d86f4872a5f54712c0a945c283bb9038323a2ae9567df51ba3ce1b75c5';
   const SOURCE = 'UK Power Networks secondary site transformers';
+  // Published, immutable Parquet derivatives; source ZIP remains the independent oracle.
+  const DATA = 'https://raw.githubusercontent.com/Ventusltd/data-grid-gb/1fd3185a258f528768ca9137b721e6ec65ea3551/ukpn-secondary/202612010912/';
+  const MAP_FILE = 'grid_ukpn_secondary.parquet', DETAIL_FILE = 'ukpn_transformers.parquet';
+  const pins = {
+    [MAP_FILE]: {bytes:870439,sha:'32cb071845049e6955421baa31d59799f5e4c8a24d07271cca01f3833f644991'},
+    [DETAIL_FILE]: {bytes:3930813,sha:'3c55aeebd0a92cee6fc53d4a13a99de3faf431565832c4dce1e513599fcf0c7e'}
+  };
+  const metrics = W.__GRIDATLAS_UKPN_DATA__ = {mapRequests:0,detailRequests:0,mapMs:null,detailMs:null,mapRows:null,sharedRuntime:false};
+  async function sharedDatabase() {
+    // The immutable bridge starts the one page-wide runtime after 400 kV readiness.
+    // Do not instantiate another worker or WASM heap here.
+    const until=performance.now()+30000;
+    while(!W.__GRIDATLAS_DUCKDB_RUNTIME__?.promise && performance.now()<until)
+      await new Promise(resolve=>W.setTimeout(resolve,50));
+    const held=W.__GRIDATLAS_DUCKDB_RUNTIME__;
+    if(!held?.promise)throw Error('UKPN shared DuckDB runtime unavailable');
+    const {database}=await held.promise;
+    metrics.sharedRuntime=true;
+    return database;
+  }
+  async function registerPinned(database,name) {
+    const pin=pins[name];
+    if(name===MAP_FILE)metrics.mapRequests++;else metrics.detailRequests++;
+    const response=await previousFetch(DATA+name,{cache:'force-cache',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(30000)});
+    if(!response.ok)throw Error('UKPN Parquet HTTP '+response.status);
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const digest=[...new Uint8Array(await W.crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+    if(bytes.byteLength!==pin.bytes||digest!==pin.sha)throw Error('UKPN Parquet integrity mismatch: '+name);
+    await database.registerFileBuffer(name,bytes);
+  }
+  let registeredDetails=null;
+  async function detailsFor(site) {
+    const start=performance.now(), database=await sharedDatabase();
+    // Only acquire the full transformer register after a real high-zoom card selection.
+    // Query one exact FLOC; never add the entire register to MapLibre properties.
+    registeredDetails ||= registerPinned(database,DETAIL_FILE).catch(error=>{registeredDetails=null;throw error;});
+    await registeredDetails;
+    const connection=await database.connect();
+    try {
+      const escaped=String(site).replaceAll("'","''");
+      const table=await connection.query("SELECT feature_json FROM read_parquet('"+DETAIL_FILE+"') WHERE site_id = '"+escaped+"' ORDER BY source_row");
+      const scalar=v=>typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.trim()?v:null;
+      const distinct=new Map();
+      for(const raw of table.toArray()){
+        const row=typeof raw.toJSON==='function'?raw.toJSON():raw;
+        const p=JSON.parse(String(row.feature_json)).properties;
+        if(p.secondarysitefunctionallocation!==site)throw Error('UKPN detail identity mismatch');
+        const detail=[p.transformerfunctionallocation,scalar(p.primarywinding),scalar(p.secondarywinding),scalar(p.onanrating),scalar(p.opvolts)];
+        distinct.set(JSON.stringify(detail),detail);
+      }
+      metrics.detailMs=performance.now()-start;
+      return [...distinct.values()];
+    } finally {await connection.close();}
+  }
   function normalize(raw) {
     if (raw?.type !== 'FeatureCollection' || raw.features?.length !== 74719)
       throw Error('UKPN source row count mismatch');
@@ -121,8 +175,8 @@
         popup.appendChild(card);
       }
       const detailLevel=map.getZoom()>=16?'full':'summary';
-      if (card.dataset.level===detailLevel) return;
-      card.dataset.level=detailLevel;
+      if (card.dataset.level===detailLevel && card.dataset.site===feature.id) return;
+      card.dataset.level=detailLevel;card.dataset.site=feature.id;
       card.replaceChildren();
       const line=(label,value)=>{
         const item=doc.createElement('div');item.textContent=label+': '+(value??'Not supplied');card.appendChild(item);
@@ -131,19 +185,27 @@
       line('Transformer count',p.transformer_count);
       line('Location',feature.geometry.coordinates.map(v=>v.toFixed(6)).join(', ')+' (longitude, latitude)');
       if (detailLevel==='full') {
-        const details=JSON.parse(p.ukpn_transformers);
-        const groups=new Map();
-        for(const row of details){if(!groups.has(row[0]))groups.set(row[0],[]);groups.get(row[0]).push(row);}
-        for(const [id,rows] of groups){
-          line('Transformer FLOC',id);
-          if(rows.length>1)line('Source records','Conflicting published values retained');
-          for(const [,primary,secondary,rating,operating] of rows){
-            line('Primary winding (source value)',primary);
-            line('Secondary winding (source value)',secondary);
-            line('ONAN rating (source value)',rating);
-            line('Operating voltage (source value)',operating);
+        const detailBox=doc.createElement('div');
+        detailBox.textContent='Loading transformer records…';card.appendChild(detailBox);
+        const current=()=>card.isConnected && card.dataset.level==='full' && card.dataset.site===feature.id && detailBox.isConnected && map.getZoom()>=16 && main()?.checked;
+        detailsFor(feature.id).then(details=>{
+          if(!current())return;
+          if(new Set(details.map(row=>row[0])).size!==p.transformer_count)throw Error('UKPN transformer count mismatch');
+          detailBox.replaceChildren();
+          const add=(label,value)=>{const item=doc.createElement('div');item.textContent=label+': '+(value??'Not supplied');detailBox.appendChild(item);};
+          const groups=new Map();
+          for(const row of details){if(!groups.has(row[0]))groups.set(row[0],[]);groups.get(row[0]).push(row);}
+          for(const [id,rows] of groups){
+            add('Transformer FLOC',id);
+            if(rows.length>1)add('Source records','Conflicting published values retained');
+            for(const [,primary,secondary,rating,operating] of rows){
+              add('Primary winding (source value)',primary);
+              add('Secondary winding (source value)',secondary);
+              add('ONAN rating (source value)',rating);
+              add('Operating voltage (source value)',operating);
+            }
           }
-        }
+        }).catch(error=>{if(current())detailBox.textContent='Transformer details unavailable: '+String(error.message||error);});
       } else line('Transformer details','Zoom to 16 or higher');
       const credit=doc.createElement('a');
       credit.href='https://ukpowernetworks.opendatasoft.com/explore/assets/ukpn-secondary-site-transformers/';
@@ -183,24 +245,24 @@
   const previousFetch = W.fetch.bind(W);
   let pending = null;
   async function load() {
-    const response = await previousFetch(ARCHIVE,{cache:'force-cache',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(25000)});
-    if (!response.ok) throw Error('UKPN archive HTTP '+response.status);
-    const bytes = await response.arrayBuffer();
-    const hex = [...new Uint8Array(await W.crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
-    if (hex !== SHA) throw Error('UKPN archive SHA-256 mismatch');
-    // Keep the 33 MB source parse off the UI thread. Only the reduced map data returns.
-    const code = 'const normalize='+normalize.toString()+';const unpack='+unpack.toString()+';onmessage=async e=>{try{postMessage({data:await unpack(e.data)})}catch(error){postMessage({error:String(error.message||error)})}}';
-    const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-    let worker;
+    const started=performance.now(), database=await sharedDatabase();
+    await registerPinned(database,MAP_FILE);
+    let connection;
     try {
-      worker = new Worker(url);
-      return await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Error('UKPN worker timeout')),30000);
-        worker.onmessage=e=>{clearTimeout(timer);e.data.error?reject(Error(e.data.error)):resolve(e.data.data);};
-        worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'UKPN worker failed'));};
-        worker.postMessage(bytes,[bytes]);
+      connection=await database.connect();
+      const table=await connection.query("SELECT feature_id, geometry_json, properties_json FROM read_parquet('"+MAP_FILE+"') ORDER BY feature_index");
+      const features=table.toArray().map(raw=>{
+        const row=typeof raw.toJSON==='function'?raw.toJSON():raw;
+        const id=String(row.feature_id), geometry=JSON.parse(String(row.geometry_json)), properties=JSON.parse(String(row.properties_json));
+        if(!id||properties.name!==id||geometry.type!=='Point'||!geometry.coordinates?.every(Number.isFinite))throw Error('UKPN map row invalid');
+        return {type:'Feature',id,geometry,properties};
       });
-    } finally {worker?.terminate();URL.revokeObjectURL(url);}
+      if(features.length!==54558||new Set(features.map(f=>f.id)).size!==54558)throw Error('UKPN map closure mismatch');
+      metrics.mapRows=features.length;metrics.mapMs=performance.now()-started;
+      return {type:'FeatureCollection',features};
+    } finally {
+      try {if(connection)await connection.close();} finally {await database.dropFile(MAP_FILE);}
+    }
   }
   W.fetch = async function(input,init) {
     const url = new URL(typeof input==='string'?input:input.url||input.href,W.location.href);
@@ -213,7 +275,7 @@
       pending ||= load().finally(()=>{pending=null;});
       pending.then(fc=>{controller.enqueue(new TextEncoder().encode(JSON.stringify(fc)));controller.close();},
         error=>controller.error(error));
-    }}),{headers:{'Content-Type':'application/geo+json','X-GridAtlas-Data-Plane':'PINNED_UKPN_ARCHIVE'}});
+    }}),{headers:{'Content-Type':'application/geo+json','X-GridAtlas-Data-Plane':'PINNED_UKPN_PARQUET'}});
   };
   W.__GRIDATLAS_MODULES__ ||= {};
   W.__GRIDATLAS_MODULES__.ukpnSecondary = Object.freeze({normalize,unpack,extend,archive:ARCHIVE,sha256:SHA,source:SOURCE});
