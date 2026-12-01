@@ -32,6 +32,12 @@ export function patchNativeEngine(s) {
     });
     map.on('load', () => {
         buildDOM();`);
+  // The historical menu inventory deliberately fails closed. Register precisely
+  // the one authorised additional layer; preserve all six menus and uniqueness.
+  s=replaceOnce(s,"var EXPECTED_ENGINE_LAYERS = 60;","var EXPECTED_ENGINE_LAYERS = 61;");
+  s=replaceOnce(s,"var EXPECTED_LAYER_CONTROLS = 63;","var EXPECTED_LAYER_CONTROLS = 64;");
+  s=replaceOnce(s,"        && unique.size === EXPECTED_LAYER_CONTROLS","        && unique.has('engine:ukpn_secondary')\n        && unique.size === EXPECTED_LAYER_CONTROLS");
+  s=replaceOnce(s,"menu not installed: expected 60 engine + 3 Pipeline News layer controls; found ","menu not installed: expected 61 engine + 3 Pipeline News layer controls; found ");
   return s;
 }
 export function splitSecondaryAdapter(s) {
