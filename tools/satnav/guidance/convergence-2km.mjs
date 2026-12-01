@@ -40,3 +40,33 @@ export function reconcileNavigationLayers(map, ids) {
   for (const id of ids) map.moveLayer(id);
   return true;
 }
+
+// Asset transfers are deliberate, atomic and based on a fresh measured origin.
+// Do not change the existing plan when a proposed destination is unsupported.
+export function prepareAssetDestination(maths, fix, at, tracking, quality) {
+  const valid = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+    && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+  if (!valid(at)) return {ok:false, reason:'Invalid destination coordinates'};
+  if (!tracking || quality !== 'usable' || !fix || !valid([fix.longitude,fix.latitude]))
+    return {ok:false,reason:'Start GPS and wait for a fresh, accurate fix'};
+  const from = [fix.longitude,fix.latitude];
+  const leg = classifyDirectLeg(maths,from,at);
+  if (leg.status !== 'ok') return {ok:false,reason:leg.status === 'over-limit'
+    ? 'Direct leg exceeds 2 km; choose a nearer waypoint' : 'No supported direct leg',metres:leg.metres};
+  return {ok:true,coordinates:[from,[...at]],metres:leg.metres};
+}
+// Read the existing Grid Engine payload and calculator; do not infer topology.
+export function rankHigherVoltage(nodes, origin, distanceKm, minimumKv = 33, limit = 5) {
+  if (!Array.isArray(nodes) || typeof distanceKm !== 'function') return [];
+  const valid = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+    && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+  if (!valid(origin)) return [];
+  return nodes.flatMap(node => {
+    if (!node || !valid(node.at)) return [];
+    const kv = Array.isArray(node.kv) ? node.kv.filter(Number.isFinite) : [];
+    if (!kv.some(v => v >= minimumKv)) return [];
+    const km = distanceKm(...origin,...node.at);
+    if (!Number.isFinite(km) || km <= 0) return [];
+    return [{name:String(node.name || 'Unnamed mapped substation'),at:[...node.at],kv:Math.max(...kv),km}];
+  }).sort((a,b)=>a.km-b.km || a.name.localeCompare(b.name)).slice(0,limit);
+}
