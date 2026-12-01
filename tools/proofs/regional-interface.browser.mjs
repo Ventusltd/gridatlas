@@ -81,17 +81,28 @@ try {
       await panel.locator('#gridatlas-export-print').click();
       await page.waitForFunction(()=>window.__regionalPrintCalls===1,null,{timeout:30000});
       assert.equal(await page.evaluate(()=>document.body.classList.contains('gridatlas-print-raster')),false);
-      // Simulate a denied screen-share permission, not a successful PDF capture.
+      // Menu actions close via a zero-delay document listener. Wait for that
+      // transition, rather than opening against the outgoing panel.
+      const fileTitle=page.getByRole('button',{name:'File',exact:true}).and(titles);
+      const waitFileClosed=()=>page.waitForFunction(()=>[...document.querySelectorAll('#gridatlas-menu-bar .gm-title')].find(el=>el.textContent==='File')?.getAttribute('aria-expanded')==='false');
+      await waitFileClosed();
+      // Let speculative source collection finish before checking the shared
+      // status element. Its asynchronous receipt must not overwrite PDF status.
+      await page.waitForFunction(()=>document.querySelector('#gridatlas-teleprint-status')?.textContent.startsWith('Source ready'),null,{timeout:120000});
+      // Override the property on Navigator itself, not a potentially ephemeral
+      // native MediaDevices wrapper. Preserve the boundary on both engines.
       await page.evaluate(()=>{
         window.__regionalCaptureCalls=0;
         const deny=async()=>{window.__regionalCaptureCalls++;throw new DOMException('Permission denied','NotAllowedError');};
-        if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{}});
-        Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:deny});
+        Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getDisplayMedia:deny}});
+        if(navigator.mediaDevices.getDisplayMedia!==deny)throw new Error('capture boundary installation failed');
       });
       await open('File');
       await page.locator('#gridatlas-teleprint-pdf').click();
-      await page.waitForFunction(()=>document.querySelector('#gridatlas-teleprint-status')?.textContent.includes('Screen capture was not allowed'),null,{timeout:30000});
+      await page.waitForFunction(()=>window.__regionalCaptureCalls===1&&document.querySelector('#gridatlas-teleprint-status')?.textContent.includes('Screen capture was not allowed'),null,{timeout:30000});
       assert.equal(await page.evaluate(()=>window.__regionalCaptureCalls),1);
+      await waitFileClosed();
+      assert.equal(await fileTitle.getAttribute('aria-expanded'),'false');
       // Real source delivery: compare downloaded bytes to the app's own panel.
       await open('File');
       const downloadWait=page.waitForEvent('download',{timeout:120000});
