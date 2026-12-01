@@ -493,33 +493,37 @@ void async function () {
       const feature = source?.serialize()?.data?.features?.find(f => String(f.id) === site);
       return feature?.geometry?.type === 'Point' ? feature.geometry.coordinates : null;
     };
-    actions.append(button('Ventus Grid Engine', () => {
+    let gridRequest = 0;
+    actions.append(button('Ventus Grid Engine', async () => {
+      const request = ++gridRequest;
+      const valid = () => current() && request === gridRequest;
       output.replaceChildren();
       const origin = selectedOrigin();
-      const engine = window.__GRIDATLAS_NEON_LINKS__;
-      const distance = typeof engine?.measure?.distanceKm === 'function'
-        ? (...args) => engine.measure.distanceKm(...args)
-        : typeof globalThis.VentusGridCompute?.distanceKm === 'function'
-          ? (...args) => globalThis.VentusGridCompute.distanceKm(...args) : null;
-      if (!origin || !engine?.substations?.length || typeof distance !== 'function') {
-        output.textContent = 'Grid Engine data not ready; try again'; return;
-      }
-      const nodes = rankHigherVoltage(engine.substations, origin, distance);
-      output.textContent = 'Mapped substations ≥33 kV · straight-line screening, not proven electrical connections or access.';
-      if (!nodes.length) { output.append(' No qualifying sites found.'); return; }
-      for (const node of nodes) {
-        const row = document.createElement('div');
-        row.textContent = node.name + ' · ' + node.kv + ' kV · ' + node.km.toFixed(2) + ' km from selected secondary';
-        row.append(button('Use this destination', () => {
-          const result = prepareAssetDestination(maths, fix, node.at, watch !== null, fieldState(fix).gpsState);
-          if (!result.ok) { notice = result.reason; render(); return; }
-          replacePlan(result.coordinates);
-          notice = 'Destination: ' + node.name;
-          render();
-        }));
-        output.append(row);
+      if (!origin) { output.textContent = 'Selected asset unavailable'; return; }
+      output.textContent = 'Loading higher-voltage substations…';
+      // Use the existing Grid Engine acquisition boundary, not a second dataset.
+      try {
+        window.__GRIDATLAS_NEON_LINKS__?.enableSubstationLayer?.();
+        const deadline = Date.now() + 60000;
+        let nodes = [];
+        while (valid()) {
+          const engine = window.__GRIDATLAS_NEON_LINKS__;
+          const distance = typeof engine?.measure?.distanceKm === 'function'
+            ? (...args) => engine.measure.distanceKm(...args)
+            : typeof globalThis.VentusGridCompute?.distanceKm === 'function'
+              ? (...args) => globalThis.VentusGridCompute.distanceKm(...args) : null;
+          if (engine?.substations?.length && distance) nodes = rankHigherVoltage(engine.substations, origin, distance);
+          if (nodes.length || Date.now() >= deadline) break;
+          await new Promise(resolve => setTimeout(resolve,250));
+        }
+        if (!valid()) return;
+        if (!nodes.length) { output.textContent = 'No qualifying higher-voltage sites loaded; try again'; return; }
+        renderGridNodes(nodes, origin, valid);
+      } catch (error) {
+        if (valid()) output.textContent = 'Grid Engine unavailable; try again';
       }
     }), button('Vicinity', () => {
+      ++gridRequest;
       const origin = selectedOrigin();
       const engine = window.__GRIDATLAS_MODULES__?.ukOfftakers;
       if (!origin || typeof engine?.openSecondaryVicinity !== 'function') {
@@ -528,10 +532,26 @@ void async function () {
       if (!engine.openSecondaryVicinity({site,at:origin})) {
         output.textContent = 'Vicinity not ready; try again'; return;
       }
-      // Existing map, GPS watch and plan remain active; only screening UI opens.
       notice = 'Vicinity opened for '+site;
       render();
     }), output);
+    function renderGridNodes(nodes, origin, valid) {
+      output.textContent = 'Mapped substations ≥33 kV · straight-line screening, not proven electrical connections or access.';
+      if (!nodes.length) { output.append(' No qualifying sites found.'); return; }
+      for (const node of nodes) {
+        const row = document.createElement('div');
+        row.textContent = node.name + ' · ' + node.kv + ' kV · ' + node.km.toFixed(2) + ' km from selected secondary';
+        row.append(button('Use this destination', () => {
+          if (!valid()) return;
+          const result = prepareAssetDestination(maths, fix, node.at, watch !== null, fieldState(fix).gpsState);
+          if (!result.ok) { notice = result.reason; render(); return; }
+          replacePlan(result.coordinates);
+          notice = 'Destination: ' + node.name;
+          render();
+        }));
+        output.append(row);
+      }
+    }
     card.append(actions);
   }
   function refresh() {
