@@ -2,7 +2,7 @@
 void async function () {
   const root = new URL('../../../', location.href);
   const vendor = new URL('tools/satnav/vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/', root);
-  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers }] = await Promise.all([
+  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers, prepareAssetDestination, rankHigherVoltage }] = await Promise.all([
     import(new URL('vendor/grid-distance-maths/src/geodesy.mjs', vendor)),
     import(new URL('nav/compass.mjs', vendor)),
     import(new URL('tools/satnav/line/position-overlay.mjs', root)),
@@ -432,6 +432,55 @@ void async function () {
   for (const element of [panel,access]) {
     for (const name of ['click','dblclick','mousedown','pointerdown','touchstart']) element.addEventListener(name, event => event.stopPropagation());
   }
+  // This is an interface-owned extension of the selected UKPN card.
+  // No second popup, map, GPS watch, fabricated REPD identity or data fetch.
+  function installAssetActions() {
+    const card = map?.getContainer().querySelector('[data-ukpn-detail][data-site]');
+    if (!card || card.querySelector('[data-satnav-asset-actions]')) return;
+    const site = card.dataset.site;
+    const actions = document.createElement('section');
+    actions.dataset.satnavAssetActions = '1';
+    const current = () => card.isConnected && card.dataset.site === site;
+    const output = document.createElement('div');
+    output.setAttribute('role','status');
+    const button = (label, run) => {
+      const el = document.createElement('button');
+      el.type = 'button'; el.textContent = label;
+      el.style.cssText = 'min-height:44px;display:block;width:100%;margin:3px 0';
+      el.addEventListener('click', event => {
+        event.stopPropagation();
+        if (current()) run();
+      });
+      return el;
+    };
+    actions.append(button('Ventus Grid Engine', () => {
+      output.replaceChildren();
+      const source = map.getSource('src-ukpn_secondary');
+      const feature = source?.serialize()?.data?.features?.find(f => String(f.id) === site);
+      const origin = feature?.geometry?.coordinates;
+      const engine = window.__GRIDATLAS_NEON_LINKS__;
+      const distance = globalThis.VentusGridCompute?.distanceKm;
+      if (!origin || !engine?.substations?.length || typeof distance !== 'function') {
+        output.textContent = 'Grid Engine data not ready; try again'; return;
+      }
+      const nodes = rankHigherVoltage(engine.substations, origin, distance);
+      output.textContent = 'Mapped substations ≥33 kV · straight-line screening, not proven electrical connections or access.';
+      if (!nodes.length) { output.append(' No qualifying sites found.'); return; }
+      for (const node of nodes) {
+        const row = document.createElement('div');
+        row.textContent = node.name + ' · ' + node.kv + ' kV · ' + node.km.toFixed(2) + ' km from selected secondary';
+        row.append(button('Use this destination', () => {
+          const result = prepareAssetDestination(maths, fix, node.at, watch !== null, fieldState(fix).gpsState);
+          if (!result.ok) { notice = result.reason; render(); return; }
+          replacePlan(result.coordinates);
+          notice = 'Destination: ' + node.name;
+          render();
+        }));
+        output.append(row);
+      }
+    }), output);
+    card.append(actions);
+  }
   function refresh() {
     const host = document.fullscreenElement || document.webkitFullscreenElement || document.body;
     if (panel.parentElement !== host) host.append(panel,access);
@@ -445,6 +494,7 @@ void async function () {
       notify('map',map);
     }
     if (fix && compass.fixQuality(fix) === 'stale') {setFix(null);notice = 'GPS fix is stale';}
+    installAssetActions();
     render();
   }
   panel.satnavSurvey = Object.freeze({
