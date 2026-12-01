@@ -9,19 +9,25 @@ const server=await createPreviewServer();
 const out='work/ukpn-'+engine;
 fs.mkdirSync(out,{recursive:true});
 const receipts=[];
-const archive='/ukpn-secondary-site-transformers.zip';
+const archive='/grid_ukpn_secondary.parquet';
+const transformer='/ukpn_transformers.parquet';
+const oldArchive='/ukpn-secondary-site-transformers.zip';
 try {
   for(const viewport of [{width:393,height:852},{width:852,height:393}]){
     const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
     const page=await context.newPage();
-    let downloads=0, bytes=0;
-    page.on('request',r=>{if(new URL(r.url()).pathname.endsWith(archive)) downloads++;});
+    let downloads=0, bytes=0, detailDownloads=0, zipDownloads=0;
+    page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.endsWith(archive)) downloads++;if(p.endsWith(transformer))detailDownloads++;if(p.endsWith(oldArchive))zipDownloads++;});
+    const cdp=engine==='chromium'?await context.newCDPSession(page):null;
+    const memory=async()=>cdp?await cdp.send('Runtime.getHeapUsage'):null;
     page.on('response',r=>{if(new URL(r.url()).pathname.endsWith(archive)) bytes=Number(r.headers()['content-length'])||0;});
     const began=Date.now();
     await page.goto('http://127.0.0.1:'+server.address().port+'/atlas/v/202612010912/',{waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getLayer('l-ukpn_secondary')&&document.querySelector('#scada-ui-container input[data-layer-id="ukpn_secondary"]')&&document.querySelector('#fs-curtain-keys input[data-layer-id="ukpn_secondary"]'),null,{timeout:120000});
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__?.getSource('src-400')&&window.__GRIDATLAS_V9_MAP__.isSourceLoaded('src-400'),null,{timeout:120000});
     const startupMs=Date.now()-began;
+    const heapStartup=await memory();
+    assert.equal(detailDownloads,0);assert.equal(zipDownloads,0);
     const normal=page.locator('#scada-ui-container input[data-layer-id="ukpn_secondary"]');
     const full=page.locator('#fs-curtain-keys input[data-layer-id="ukpn_secondary"]');
     assert.equal(await normal.isChecked(),false);
@@ -49,7 +55,9 @@ try {
     await zoomTo(14);
     await page.waitForFunction(()=>window.__GRIDATLAS_V9_MAP__.getSource('src-ukpn_secondary').serialize().data?.features?.length===54558,null,{timeout:120000});
     const hydrationMs=Date.now()-activated;
-    assert.equal(downloads,1);
+    const heapHydrated=await memory();
+    assert.equal(downloads,1);assert.equal(detailDownloads,0);assert.equal(zipDownloads,0);
+    assert.equal(await page.evaluate(()=>window.__GRIDATLAS_UKPN_DATA__.sharedRuntime),true);
     await page.evaluate(()=>{
       const map=window.__GRIDATLAS_V9_MAP__;
       const first=map.getSource('src-ukpn_secondary').serialize().data.features[0];
@@ -66,7 +74,10 @@ try {
     await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail][data-level="full"]'),null,{timeout:15000});
     const detail=page.locator('[data-ukpn-detail]');
     assert.match(await detail.innerText(),/Transformer count/);
+    await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail]')?.textContent.includes('ONAN rating'),null,{timeout:60000});
     assert.match(await detail.innerText(),/ONAN rating/);
+    assert.equal(detailDownloads,1);assert.equal(zipDownloads,0);
+    const heapDetails=await memory();
     assert.match(await detail.innerText(),/CC BY 4.0/);
     await zoomTo(15);
     await page.waitForFunction(()=>document.querySelector('[data-ukpn-detail][data-level="summary"]'));
@@ -94,7 +105,10 @@ try {
     assert.equal(downloads,1,'repeat activation must not reacquire archive');
     assert.equal(await page.evaluate(()=>window.__GRIDATLAS_V9_MAP__.getLayoutProperty('l-ukpn_secondary','visibility')),'visible');
     await page.screenshot({path:out+'/'+viewport.width+'.png'});
-    receipts.push({viewport,startupMs,hydrationMs,downloads,archiveContentLength:bytes,rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false});
+    assert.equal(detailDownloads,1);assert.equal(zipDownloads,0);
+    const heapAfterCycles=await memory();
+    const dataPlane=await page.evaluate(()=>window.__GRIDATLAS_UKPN_DATA__);
+    receipts.push({viewport,startupMs,hydrationMs,downloads,parquetContentLength:bytes,detailDownloads,zipDownloads,dataPlane,heapStartup,heapHydrated,heapDetails,heapAfterCycles,memoryScope:cdp?'Chromium page JS/V8 heap only; excludes complete worker/GPU/OS footprint':'Unavailable in WebKit',rendered:true,mirroredControls:true,transformerCard:true,zoomCycle:true,physicalSafari:false});
     await context.close();
   }
   console.log('UKPN browser PASS '+JSON.stringify(receipts));
