@@ -166,6 +166,15 @@ group('state-parity', () => {
     : 'STATE.md differs from `node tools/scope/loop.mjs state --stdout`; regenerate it in the same commit');
 });
 
+// Candidate SatNav proof is part of the existing mandatory gate, not a
+// tenth active workflow. Once present it runs on every PR.
+if (fs.existsSync(path.join(ROOT, 'tools/satnav/guidance/convergence-2km.test.mjs'))) {
+  step('satnav-convergence-geometry', ['node','--test','tools/satnav/guidance/convergence-2km.test.mjs']);
+  for (const file of ['waypoint-map','gate-walk']) {
+    step('satnav-convergence-' + file + '-syntax', ['node','--check','atlas/modules/satnav-convergence-2km-' + file + '.js']);
+  }
+}
+
 // ---------------------------------------------------------------- 3
 const proofsDir = path.join(ROOT, 'tools', 'proofs');
 const proofFiles = fs.readdirSync(proofsDir).filter(f => /^\d{12}-.+\.proof\.mjs$/.test(f));
