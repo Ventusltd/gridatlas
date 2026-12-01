@@ -245,3 +245,24 @@ No frequency threshold, mandatory whole-estate comprehension or line-count targe
 - [Spiders kernel-level reference index](https://github.com/Ventusltd/spiders/blob/main/docs/SEED_KERNEL_LINKS.md)
 
 These committed references are intended for Spider observation as documentary links. They are not runtime dependency edges or proof of working integration.
+
+## SatNav convergence development counters (PR #133)
+
+As of 1 December 2026, the inherited production composition remains V9.197.
+The source-only SatNav candidate retains the 2 km maximum direct leg and nine active workflows.
+Before this README checkpoint: 24 cumulative commits, 1,471 PR additions, 0 deletions (GitHub PR metadata; head af54c0e3deeee143512709c592f119cebb615522).
+Candidate includes independent native 11 kV and UKPN controls, source-validated secondary Vicinity origin, protected direct and mapped walking overlays, and a disposable combined composition builder. The combined preview requires PR #132 source in the same checkout; it has not been executed or published.
+Production layer inventory: 60 native + 3 Pipeline News = 63 controls.
+Separate regional candidate PR #132: 61 native + 3 Pipeline News = 64 controls; not yet merged or verified in combination.
+Every subsequent agent must refresh the actual GitHub PR commit, addition, deletion and layer counts after development, distinguish code from documentation, and record the tested head SHA and outstanding CI.
+Do not claim combined acceptance, publication or physical iPhone testing from a source-only commit.
+
+Combined acceptance checkpoint: 27 cumulative SatNav commits, 1,613 PR additions, 0 deletions before this README commit (head cb47134cdbcd163495cb7578d1b9257f0dc4f346). PR #132 remains 12 commits, 599 additions, 0 deletions. Combined browser gate now composes the pinned regional input 4964aa901366d0a944222f24be0aeb75013bb348 in the existing PR workflow, tests native layer hydration, direct-line ordering and one GPS watch in Chromium/WebKit portrait and landscape. Hosted run result and physical device evidence remain outstanding; no production pointer changes.
+
+Asset-action checkpoint (1 December 2026): PR #133 head 437124290e64ba8a701a8bb5066f9fa21952227a, 29 commits, 1,686 additions, 0 deletions before this README update; PR #132 remains 12 commits, 599 additions, 0 deletions. Combined run 46733490582 Chromium passed 25/25 unit tests and both mobile orientations for native hydration, line ordering and a single GPS watch. UKPN standalone Chromium passed; both WebKit jobs remained in progress at inspection. Added real rendered UKPN card selection, ranked Grid Engine transfer, poor-fix rejection, exact endpoint and GPS-watch preservation, and secondary Vicinity identity assertions to the existing combined browser gate. The GPS position is simulated; Grid Engine's existing substation layer is explicitly enabled for this test. These new assertions are unverified until their own hosted run finishes. No layer-control inventory changes, no production promotion, no physical device claim.
+
+Publication correction checkpoint (1 December 2026): PR #133 head dc93d1b8a66b1a2354dc0202c4eb9f579006128c, 32 commits, 1,715 additions, 0 deletions before this README update; PR #132 remains 12 commits, 599 additions, 0 deletions. Combined run 46734845195 failed at real rendered UKPN feature selection in both browsers, after earlier GPS and guidance checks passed. New changes position a real feature on exposed mobile canvas without hiding controls, record selection diagnostics and make the Grid Engine button acquire higher-voltage data through the existing engine boundary rather than priming it from the test. The request is bounded and discarded if the card or request changes. Latest hosted acceptance is outstanding. Production generation 202611222343 (V9.197) remains unchanged; no merge, publication or physical device claim. No layer inventory or workflow-count change.
+
+### Owner-test release integration (1 December 2026)
+
+PR #134 retains both existing browser matrices and the nine-workflow architecture. Integrated source `08a6f6a8ead194dd527084e6886b882533b6e600` combines PR #132 and #133. Candidate cut `488cdaf92a1f4d561d577d17ae6dcf82beea126b` adds two immutable compositions: V9.199 planning (`202612012117`, 11 cartridges) and V9.200 walking (`202612012118`, 18 cartridges). Both use the same corrected regional native engine and UKPN data/card bytes. Layer inventory: 61 native + 3 Pipeline News = 64. Walking direct-leg limit: 2 km. Physical iPhone acceptance and public Pages deployment are outstanding; live pointer remains V9.197. Browser gates must test the actual numbered routes before preview merge. These are not claims of a public release.
