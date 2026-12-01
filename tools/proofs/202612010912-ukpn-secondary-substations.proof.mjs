@@ -15,6 +15,9 @@ assert.equal(original[0].layers.length,2);
 assert.equal(config[0].layers[2].id,'ukpn_secondary');
 assert.equal(config[0].layers[2].preload,false);
 assert.equal(config[0].layers[2].minzoom,14);
+assert.equal(config[0].layers[0].minzoom,13);
+assert.equal(config[0].layers[0].preload,false);
+assert.match(config[0].layers[0].label,/quarantined/);
 assert.throws(()=>api.extend({config:[]}));
 assert.throws(()=>api.normalize({type:'FeatureCollection',features:[]}));
 const r=await fetch(api.archive,{signal:AbortSignal.timeout(30000)});
@@ -29,7 +32,7 @@ assert.equal(fc.features.length,54558);
 assert.equal(new Set(fc.features.map(f=>f.id)).size,54558);
 assert.ok(fc.features.every(f=>f.geometry.type==='Point'));
 assert.ok(fc.features.every(f=>!Object.hasOwn(f.properties,'capacity')));
-console.log('UKPN native config and real archive: 14 assertions passed.');
+console.log('UKPN native config and real archive: 17 assertions passed.');
 
 const candidate=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202612010912/current.json',import.meta.url),'utf8'));
 const predecessor=JSON.parse(fs.readFileSync(new URL('../../atlas/v/202611222343/current.json',import.meta.url),'utf8'));

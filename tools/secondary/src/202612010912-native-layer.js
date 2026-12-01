@@ -60,14 +60,73 @@
       radius:['interpolate',['linear'],['zoom'],14,3,18,8],url:ROUTE,minzoom:14,preload:false};
     const config = options.config.map(g=>{
       if (!g.layers.some(l=>l.id==='11kv')) return g;
-      found=true; return {...g,layers:[...g.layers,layer]};
+      found=true; return {...g,layers:[...g.layers.map(l=>l.id==='11kv'?{...l,minzoom:13,preload:false,label:'11 kV (OSM - quarantined)'}:l),layer]};
     });
     if (!found) throw Error('GridAtlas UK topology group absent');
     return {...options,config};
   }
+  // Gate native checkbox activation before the native handler can enqueue work.
+  // No second map, network queue or source is created. MapLibre still owns rendering.
+  function installZoomGate() {
+    const doc=W.document;
+    if (!doc) return null;
+    let map=null;
+    const deferred=new Set();
+    const controls=id=>[...doc.querySelectorAll('input[data-layer-id="'+id+'"]')];
+    const main=()=>doc.querySelector('#scada-ui-container input[data-layer-id="'+ID+'"]');
+    const eligible=()=>!!map && map.getZoom()>=14 && !!main()?.checked;
+    const note=(input,message)=>{
+      const label=input.closest('label');
+      if (!label) return;
+      let hint=label.querySelector('[data-ukpn-zoom-hint]');
+      if (!hint) {
+        hint=doc.createElement('small'); hint.dataset.ukpnZoomHint='1';
+        hint.style.cssText='font-size:10px;color:#aaa;display:block;white-space:normal';
+        label.appendChild(hint);
+      }
+      hint.textContent=message;
+      hint.hidden=!message;
+      hint.style.display=message?'block':'none';
+    };
+    function sync() {
+      for (const input of controls('11kv')) {
+        input.checked=false;input.disabled=true;
+        note(input,'Historical OSM; not verified UKPN data');
+      }
+      for (const input of controls(ID)) note(input,input.checked && (!map || map.getZoom()<14)?'Zoom in to view (14+)':'');
+      if (deferred.has(ID) && eligible()) {
+        deferred.delete(ID);
+        main().dispatchEvent(new W.Event('change',{bubbles:true}));
+      }
+    }
+    function bindMap() {
+      if (map) return;
+      map=W.__GRIDATLAS_V9_MAP__ || null;
+      if (map) {map.on('load',sync);map.on('zoomend',sync);sync();}
+    }
+    doc.addEventListener('change',event=>{
+      const input=event.target,id=input?.dataset?.layerId;
+      if (id==='11kv') {
+        event.stopImmediatePropagation();sync();return;
+      }
+      if (id!==ID) return;
+      bindMap();
+      if (!input.checked) {deferred.delete(ID);for(const c of controls(ID))c.checked=false;sync();return;}
+      if (!map || map.getZoom()<14) {
+        event.stopImmediatePropagation();
+        for(const c of controls(ID))c.checked=true;
+        deferred.add(ID);sync();
+      } else {deferred.delete(ID);sync();}
+    },true);
+    let frames=0;
+    function attach() {bindMap();if(!map && ++frames<1200)W.requestAnimationFrame(attach);}
+    attach();
+    return {canAcquire:eligible, defer(){if(main()?.checked)deferred.add(ID);W.setTimeout(sync,0);}};
+  }
+  let zoomGate=null;
   const originalInit = W.initVentusMap;
   if (typeof originalInit !== 'function') throw Error('GridAtlas native init unavailable');
-  W.initVentusMap = function(options) {return originalInit.call(this,extend(options));};
+  W.initVentusMap = function(options) {zoomGate=installZoomGate();return originalInit.call(this,extend(options));};
   const previousFetch = W.fetch.bind(W);
   let pending = null;
   async function load() {
@@ -94,6 +153,8 @@
     const url = new URL(typeof input==='string'?input:input.url||input.href,W.location.href);
     if (url.origin!==W.location.origin || url.pathname!==ROUTE) return previousFetch(input,init);
     if (init?.signal?.aborted) throw new DOMException('Aborted','AbortError');
+    // Recheck at native queue acquisition, in case zoom or visibility changed while queued.
+    if (zoomGate && !zoomGate.canAcquire()) {zoomGate.defer();throw new DOMException('UKPN acquisition deferred until zoom 14','AbortError');}
     // Headers first, as in the streaming Parquet bridge; native hydrateLayer owns the UI.
     return new Response(new ReadableStream({start(controller){
       pending ||= load().finally(()=>{pending=null;});
