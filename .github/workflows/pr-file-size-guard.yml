@@ -65,6 +65,7 @@ jobs:
           node --test tools/proofs/unified-catalogue-independent.test.mjs
           node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
           node tools/satnav/build-unified-agent1-ci.mjs
+          node tools/satnav/verify-unified-release.mjs 202612020056 b3fd4a69c282dfb18cfc3c7777a9b83e6f118131
           python3 -m py_compile tools/satnav/unified-agent1-browser.py
           git diff --check
           git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
@@ -76,7 +77,7 @@ jobs:
       - name: Unified shell and GPS continuity
         env:
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
-          UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/satnav-unified-agent1-ci/
+          UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020056/
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/unified-agent1-server.log" 2>&1 &
           server_pid=$!
@@ -93,7 +94,8 @@ jobs:
             work/unified-agent1
             work/unified-gps-movement
             ${{ runner.temp }}/unified-agent1-server.log
-            atlas/v/satnav-unified-agent1-ci/current.json
+            atlas/v/202612020056/current.json
+            atlas/manifests/202612020056-composition.json
           if-no-files-found: ignore
           retention-days: 14
 

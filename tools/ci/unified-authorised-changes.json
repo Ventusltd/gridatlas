@@ -64,6 +64,18 @@
     "atlas/modules/unified-native-gazetteer.js": {
       "status": "A",
       "purpose": "Versioned derivative of historical native gazetteer; explicit SatNav destination and stale-result ownership"
+    },
+    "atlas/v/202612020056/index.html": {
+      "status": "A",
+      "purpose": "Byte-identical immutable V9.201 router"
+    },
+    "atlas/v/202612020056/current.json": {
+      "status": "A",
+      "purpose": "V9.201 owner-test composition manifest"
+    },
+    "atlas/manifests/202612020056-composition.json": {
+      "status": "A",
+      "purpose": "Canonical V9.201 composition ledger"
     }
   }
 }
