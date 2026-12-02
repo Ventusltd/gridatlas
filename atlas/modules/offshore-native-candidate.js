@@ -16,7 +16,7 @@
       const p=pins[id];
       if(!p||!/^https:\/\/raw\.githubusercontent\.com\/Ventusltd\/data-grid-gb\/[a-f0-9]{40}\/[A-Za-z0-9_./-]+\.parquet$/.test(p.url)
         ||new URL(p.url).pathname.split('/').includes('..')
-        ||!Number.isSafeInteger(p.bytes)||p.bytes<=0||p.bytes>4*1024*1024
+        ||!Number.isSafeInteger(p.bytes)||p.bytes<=0||p.bytes>1024*1024
         ||!Number.isSafeInteger(p.count)||p.count<=0||! /^[a-f0-9]{64}$/.test(p.sha256)
         ||typeof p.attribution!=='string'||!p.attribution.trim()
         ||p.redistributionReviewed!==true) throw Error('Invalid or unapproved offshore pin: '+id);
@@ -31,12 +31,45 @@
       ...s,type:'line',width:2,url:route(s.id),minzoom:5,preload:false
     }))}]};
   }
+  // OGC 2D WKB Polygon/MultiPolygon only. No extra spatial WASM extension.
+  function decodeWKB(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.byteLength>8*1024*1024)throw Error('Invalid WKB bytes');
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let offset=0,points=0;
+    function take(n){if(offset+n>v.byteLength)throw Error('Truncated WKB');const pos=offset;offset+=n;return pos;}
+    function geometry(depth){
+      if(depth>1)throw Error('Unexpected WKB nesting');
+      const order=v.getUint8(take(1));if(order!==0&&order!==1)throw Error('Invalid WKB byte order');
+      const le=order===1, u32=()=>v.getUint32(take(4),le), f64=()=>v.getFloat64(take(8),le);
+      const type=u32(),count=u32();
+      if(count<1||count>100000)throw Error('Invalid WKB count');
+      if(type===3){
+        const rings=[];
+        for(let j=0;j<count;j++){
+          const n=u32();points+=n;
+          if(n<4||points>500000)throw Error('Invalid WKB point count');
+          const ring=[];
+          for(let i=0;i<n;i++){const x=f64(),y=f64();if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>180||Math.abs(y)>90)throw Error('Invalid WKB coordinate');ring.push([x,y]);}
+          if(ring[0][0]!==ring[n-1][0]||ring[0][1]!==ring[n-1][1])throw Error('Unclosed WKB ring');
+          rings.push(ring);
+        }
+        return {type:'Polygon',coordinates:rings};
+      }
+      if(type===6&&depth===0){
+        const polys=[];
+        for(let i=0;i<count;i++){const p=geometry(depth+1);if(p.type!=='Polygon')throw Error('Expected WKB polygon');polys.push(p.coordinates);}
+        return {type:'MultiPolygon',coordinates:polys};
+      }
+      throw Error('Unsupported WKB geometry');
+    }
+    const g=geometry(0);if(offset!==v.byteLength)throw Error('Trailing WKB data');return g;
+  }
   function features(rows,id,pin){
     const seen=new Set();
     const result=rows.map(raw=>{
       const r=typeof raw.toJSON==='function'?raw.toJSON():raw;
       const fid=String(r.feature_id);
-      const g=JSON.parse(String(r.geometry_json)),p=JSON.parse(String(r.properties_json));
+      const g=decodeWKB(r.geometry_wkb),p={name:String(r.name||fid)};
       if(!fid.startsWith(id+':')||seen.has(fid)||!['Polygon','MultiPolygon'].includes(g?.type)||!p||Array.isArray(p)||typeof p!=='object')
         throw Error('Invalid offshore record');
       seen.add(fid);
@@ -63,7 +96,7 @@
       let conn;
       try{
         conn=await database.connect();
-        const t=await conn.query("SELECT feature_id, geometry_json, properties_json FROM read_parquet('"+filename+"') ORDER BY feature_id");
+        const t=await conn.query("SELECT feature_id, name, geometry_wkb FROM read_parquet('"+filename+"') ORDER BY feature_id");
         return features(t.toArray(),id,pin);
       }finally{
         try{if(conn)await conn.close();}finally{await database.dropFile(filename);}
@@ -82,7 +115,7 @@
       return new Response(JSON.stringify(fc),{headers:{'Content-Type':'application/geo+json'}});
     };
   }
-  const api={SPEC,validatePins,extend,features,install};
+  const api={SPEC,validatePins,extend,features,decodeWKB,install};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else if(root.__GRIDATLAS_OFFSHORE_PINS__)install(root,root.__GRIDATLAS_OFFSHORE_PINS__);
 })(typeof window!=='undefined'?window:globalThis);
