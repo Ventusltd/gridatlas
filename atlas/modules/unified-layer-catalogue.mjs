@@ -1,7 +1,21 @@
 // Metadata only: no DOM, network or map ownership. Agent 2 supplies native registry and external selectedIds.
+// Shift decimal digits exactly, avoiding binary rounding in V-to-kV conversion.
+function canonicalVoltage(quantity, unit) {
+  const [whole, fraction = ''] = quantity.split('.');
+  const digits = whole + fraction;
+  const point = whole.length - (unit === 'v' ? 3 : 0);
+  const padded = point <= 0 ? '0.' + '0'.repeat(-point) + digits
+    : point >= digits.length ? digits + '0'.repeat(point - digits.length)
+    : digits.slice(0, point) + '.' + digits.slice(point);
+  const [integer, decimal = ''] = padded.split('.');
+  const tail = decimal.replace(/0+$/, '');
+  return (integer.replace(/^0+(?=\d)/, '') || '0') + (tail ? '.' + tail : '') + 'kv';
+}
 export function normalizeLayerText(value) {
   return String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/(\d+(?:\.\d+)?)\s*(kv|v)\b/g, (_, n, unit) => `${Number(n) / (unit === 'v' ? 1000 : 1)}kv`)
+    .replace(/(?<!\d)\.(?!\d)|(?<=\d)\.(?!\d)/g, ' ')
+    .replace(/(\d+(?:\.\d+)?|\.\d+)\s*(?:[-‐‑‒–—]\s*)?(kv|v)\b/g, (_, n, unit) => canonicalVoltage(n, unit))
+    .replace(/(?<!\d)\.|\.(?!\d)/g, ' ')
     .replace(/[^\p{L}\p{N}.]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
@@ -45,9 +59,12 @@ export function createLayerCatalogue(initial = []) {
     if (!Number.isSafeInteger((page-1)*pageSize)) throw new RangeError('Page offset too large');
     if (!selectedIds || typeof selectedIds.has !== 'function') throw new TypeError('Read-only selectedIds.has required');
     const q = normalizeLayerText(query), parts = q.split(' ').filter(Boolean);
+    // Complete voltage tokens are constraints, not fuzzy text.
+    const voltages = parts.filter(p => /^\d+(?:\.\d+)?kv$/.test(p));
     const buckets = [[],[],[],[],[]];
     for (const entry of sorted) {
       if (selectedOnly && !selectedIds.has(entry.record.id)) continue;
+      if (!voltages.every(v => entry.tokens.includes(v))) continue;
       let rank = 4;
       if (q) {
         if (entry.machine===q || entry.name===q) rank=0;
