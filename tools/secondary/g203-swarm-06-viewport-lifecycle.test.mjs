@@ -1,0 +1,20 @@
+// Execute the actual candidate lifecycle with controlled asynchronous query outcomes.
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const source=readFileSync(new URL('../../atlas/modules/g203-regional-native-viewport.js',import.meta.url),'utf8');
+const start=source.indexOf('    let ukpnViewportEpoch =');
+const end=source.indexOf("    map.on('moveend',requestUKPNViewport);",start);
+assert.ok(start>=0&&end>start,'candidate lifecycle missing');
+const factory=new Function('map','RUNTIME_STATE','regionalEligible','updateUIState','window','console',source.slice(start,end)+'\nreturn {requestUKPNViewport,read:()=>({epoch:ukpnViewportEpoch,wanted:ukpnViewportWanted,loaded:ukpnViewportLoaded,busy:ukpnViewportBusy})};');
+let active=true,west=0,data=[],states=[],pending=[],state={};
+const map={getBounds:()=>({getWest:()=>west,getSouth:()=>51,getEast:()=>west+.1,getNorth:()=>52}),getSource:()=>({setData:fc=>data=fc.features})};
+const api=factory(map,{ukpn_secondary:state},()=>active,(_,s)=>states.push(s),{__GRIDATLAS_MODULES__:{ukpnSecondary:{viewportFeatures:()=>new Promise((resolve,reject)=>pending.push({resolve,reject}))}}},{error:()=>{}});
+const flush=async()=>{for(let i=0;i<10;i++)await Promise.resolve()};
+const check=(name,condition)=>{assert.ok(condition,name);console.log('PASS',name)};
+api.requestUKPNViewport();pending[0].resolve(['A']);await flush();check('initial A loaded',state.loaded&&data[0]==='A');
+west=1;api.requestUKPNViewport();pending[1].reject(Error('simulated'));await flush();check('current failure clears old data',data.length===0);check('current failure invalidates previous key',api.read().loaded===null&&!state.loaded);
+west=0;api.requestUKPNViewport();check('return to A requests new query',pending.length===3);pending[2].resolve(['A2']);await flush();check('retry restores data',state.loaded&&data[0]==='A2');
+west=2;api.requestUKPNViewport();west=3;api.requestUKPNViewport();check('serialized queries',pending.length===4);pending[3].resolve(['stale']);await flush();check('stale result not committed',data[0]==='A2'&&pending.length===5);pending[4].resolve(['D']);await flush();check('latest result committed',data[0]==='D');
+west=4;api.requestUKPNViewport();active=false;api.requestUKPNViewport();check('off evicts immediately',data.length===0&&!state.loaded);pending[5].resolve(['disabled']);await flush();check('off rejects late result',data.length===0&&!state.loaded);
+active=true;api.requestUKPNViewport();pending[6].resolve(['E']);await flush();check('re-enable reacquires',state.loaded&&data[0]==='E');
+console.log('11 viewport lifecycle checks passed (simulated queries, actual source)');

@@ -1333,6 +1333,8 @@ window.initVentusMap = function({ config, center, zoom }) {
                     updateUIState(id,features.length ? 'OK' : 'EMPTY');
                 } catch(error) {
                     if (request.epoch === ukpnViewportEpoch) {
+                        ukpnViewportLoaded=null;
+                        map.getSource('src-' + id)?.setData({type:'FeatureCollection',features:[]});
                         state.loaded=false;state.loading=false;updateUIState(id,'FAIL');
                         console.error('[UKPN viewport]',error);
                     }

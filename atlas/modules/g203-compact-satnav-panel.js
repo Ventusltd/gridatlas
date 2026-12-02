@@ -7,7 +7,7 @@ void function () {
     html #satnav-compact {
       --g203-panel-width: min(208px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
       --g203-panel-top: max(8px, env(safe-area-inset-top, 0px), var(--gridatlas-menu-bar-clear, 8px), var(--satnav-measured-menu-bottom, 8px));
-      --g203-panel-reserve: calc(var(--g203-dock-clearance, 64px) + 48px + env(safe-area-inset-bottom, 0px));
+      --g203-panel-reserve: calc(var(--g203-dock-clearance, 64px) + var(--g203-access-reserve, 48px) + env(safe-area-inset-bottom, 0px));
       left: max(8px, env(safe-area-inset-left, 0px)) !important;
       right: auto !important;
       top: var(--g203-panel-top) !important;
@@ -19,6 +19,9 @@ void function () {
       overflow-y: auto;
       gap: 3px;
       font: 12px/1.25 system-ui, sans-serif;
+    }
+    html:has(#satnav-access[open]:not([hidden])) #satnav-compact {
+      --g203-access-reserve: calc(40dvh + 4px);
     }
     html #satnav-compact[hidden] { display: none !important; }
     html #satnav-compact button,
