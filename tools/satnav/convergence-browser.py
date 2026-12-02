@@ -1,5 +1,6 @@
 """Combined regional/SatNav browser acceptance; uses the existing GPS boundary spy."""
 import os
+import json
 from pathlib import Path
 from runpy import run_path
 from playwright.sync_api import expect, sync_playwright
@@ -97,6 +98,25 @@ def check_asset_actions(page):
     print('Real UKPN card, Grid Engine destination transfer and secondary Vicinity: PASS',flush=True)
 
 
+def walk_diagnostic(page, engine, viewport):
+    return {"engine":engine,"viewport":viewport,"state":page.evaluate("""() => {
+      const ids=['satnav-compact','satnav-toggle','satnav-walk-start','satnav-walk-stop','satnav-infrastructure'];
+      const elements=Object.fromEntries(ids.map(id=>{const e=document.getElementById(id);
+        return [id,e?{hidden:e.hidden,display:getComputedStyle(e).display,rect:e.getBoundingClientRect().toJSON(),
+          expanded:e.getAttribute('aria-expanded'),disabled:!!e.disabled}:null]}));
+      const s=document.querySelector('#satnav-compact')?.satnavSurvey;
+      return {elements,endpoints:s?.getEndpoints(),tracking:s?.isTracking(),gps:window.__lineGpsTest?.records};
+    }""")}
+
+def open_walk_panel(page):
+    panel=page.locator('#satnav-compact')
+    toggle=page.locator('#satnav-toggle')
+    if not panel.is_visible():
+        expect(toggle).to_be_visible()
+        toggle.click()
+    expect(panel).to_be_visible()
+    expect(toggle).to_have_attribute('aria-expanded','true')
+
 def check(browser, engine, viewport):
     with browser.new_context(viewport=viewport, is_mobile=True, has_touch=True) as ctx:
         ctx.add_init_script(compact['GPS_SPY'])
@@ -108,7 +128,14 @@ def check(browser, engine, viewport):
           s.getMap().jumpTo({center:[-0.4,51.55],zoom:12});
           s.replacePlan([[-0.4,51.55],[-0.4,51.555]]);
         }""")
-        page.locator('#satnav-walk-start').tap()
+        print('Before opening walking controls:',json.dumps(walk_diagnostic(page,engine,viewport)),flush=True)
+        open_walk_panel(page)
+        page.locator('#satnav-walk-mode').select_option('direct')
+        start=page.locator('#satnav-walk-start')
+        expect(start).to_be_visible()
+        expect(start).to_be_enabled()
+        print('Before Start Walk:',json.dumps(walk_diagnostic(page,engine,viewport)),flush=True)
+        start.tap()
         page.evaluate("window.__lineGpsTest.emit([-0.4,51.5505],4)")
         guidance=page.locator('#satnav-walk-guidance')
         expect(guidance).to_contain_text('Direct to pin',timeout=15000)
@@ -138,17 +165,26 @@ def check(browser, engine, viewport):
         page.locator('#satnav-ukpn').tap()
         page.locator('#satnav-infrastructure summary').tap()
         check_asset_actions(page)
-        page.locator('#satnav-walk-stop').evaluate('el=>el.click()')
+        open_walk_panel(page)
+        stop=page.locator('#satnav-walk-stop')
+        expect(stop).to_be_visible()
+        stop.tap()
         assert page.evaluate('window.__lineGpsTest.records') == {'starts':[1],'stops':[1]}
         print(f'{engine} {viewport}: combined candidate, native layer hydration, protected direct line and one GPS watch PASS',flush=True)
 
 if __name__=='__main__':
+    failures=[]
     with sync_playwright() as p:
         for name in os.environ.get('LINE_TEST_BROWSERS','chromium,webkit').split(','):
             options={'args':['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']} if name=='chromium' else {}
             browser=getattr(p,name).launch(**options)
             try:
                 for viewport in [{'width':393,'height':852},{'width':852,'height':393}]:
-                    check(browser,name,viewport)
+                    try:
+                        check(browser,name,viewport)
+                    except Exception as exc:
+                        failures.append((name,viewport,str(exc)))
+                        print('FAIL',failures[-1],flush=True)
             finally:
                 browser.close()
+    assert not failures, failures
