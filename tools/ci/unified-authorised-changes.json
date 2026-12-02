@@ -1,0 +1,85 @@
+{
+  "baseline": "a31234b180c991509e81621dc12d67c051ac6a59",
+  "paths": {
+    ".github/workflows/pr-file-size-guard.yml": {
+      "status": "M",
+      "purpose": "Existing mandatory CI workflow; preserve inherited jobs and add unified verification"
+    },
+    "atlas/modules/satnav-unified-waypoint-map-agent1.js": {
+      "status": "A",
+      "purpose": "Unified native shell and GPS continuity derivative"
+    },
+    "atlas/modules/unified-layer-catalogue.mjs": {
+      "status": "A",
+      "purpose": "Metadata search and voltage normalisation"
+    },
+    "tools/proofs/unified-layer-catalogue.test.mjs": {
+      "status": "A",
+      "purpose": "Catalogue correctness and performance tests"
+    },
+    "tools/satnav/build-unified-agent1-ci.mjs": {
+      "status": "A",
+      "purpose": "Unified composition build"
+    },
+    "tools/satnav/unified-agent1-browser.py": {
+      "status": "A",
+      "purpose": "Integrated browser acceptance"
+    },
+    "tools/ci/unified-authorised-changes.json": {
+      "status": "A",
+      "purpose": "Explicit per-path authorised change register"
+    },
+    "tools/ci/unified-preservation-gate.py": {
+      "status": "A",
+      "purpose": "Pinned baseline and protected-path enforcement"
+    },
+    "tools/proofs/unified-preservation-independent.test.py": {
+      "status": "A",
+      "purpose": "Independent preservation gate verification"
+    },
+    "tools/satnav/unified-gps-movement-browser.py": {
+      "status": "A",
+      "purpose": "Actual GPS movement and camera regression"
+    },
+    "tools/proofs/unified-destination-contract.test.mjs": {
+      "status": "A",
+      "purpose": "Destination transfer contract regression"
+    },
+    "atlas/modules/unified-destination-contract.mjs": {
+      "status": "A",
+      "purpose": "Destination transfer stale-result and coordinate contract"
+    },
+    "tools/proofs/unified-catalogue-independent.test.mjs": {
+      "status": "A",
+      "purpose": "Independent catalogue contract regression"
+    },
+    "tools/satnav/verify-unified-release.mjs": {
+      "status": "A",
+      "purpose": "Release manifest provenance verifier"
+    },
+    "atlas/modules/unified-layer-search-ui.mjs": {
+      "status": "A",
+      "purpose": "Existing G201-06 native layer search projection, preserves original controls"
+    },
+    "atlas/modules/unified-native-gazetteer.js": {
+      "status": "A",
+      "purpose": "Versioned derivative of historical native gazetteer; explicit SatNav destination and stale-result ownership"
+    },
+    "atlas/v/202612020056/index.html": {
+      "status": "A",
+      "purpose": "Byte-identical immutable V9.201 router"
+    },
+    "atlas/v/202612020056/current.json": {
+      "status": "A",
+      "purpose": "V9.201 owner-test composition manifest"
+    },
+    "atlas/manifests/202612020056-composition.json": {
+      "status": "A",
+      "purpose": "Canonical V9.201 composition ledger"
+    },
+    "tools/proofs/202612020056-unified-owner-test.proof.mjs": {
+      "status": "A",
+      "purpose": "Mandatory generation-specific proof of retained cartridges, runtime hashes, immutable router, production fallback and destination/catalogue regressions"
+    }
+  }
+}
