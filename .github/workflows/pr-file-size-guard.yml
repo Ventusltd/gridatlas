@@ -41,9 +41,24 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
+      - name: Fetch and compare the authorised original Git revision
+        env:
+          ORIGINAL_BASE: a31234b180c991509e81621dc12d67c051ac6a59
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git fetch --no-tags --depth=1 origin "$ORIGINAL_BASE"
+          git diff --check "$ORIGINAL_BASE" HEAD
+          git diff --exit-code "$ORIGINAL_BASE" HEAD -- atlas/current.json
+          # New immutable release paths require separate change-register approval.
+          git diff --no-renames --diff-filter=DMRTUXB --exit-code "$ORIGINAL_BASE" HEAD -- atlas/releases/ atlas/v/ atlas/manifests/ atlas/cartridges/ data/
+          test "$(git ls-tree -r --name-only HEAD .github/workflows | grep -Ec '\.(yml|yaml)$')" = 9
+          git diff --name-status --no-renames "$ORIGINAL_BASE" HEAD
       - name: Validate unified cartridge syntax and compose immutable baseline
         run: |
           node --check atlas/modules/satnav-unified-waypoint-map-agent1.js
+          node --test tools/proofs/unified-layer-catalogue.test.mjs
           node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
           node tools/satnav/build-unified-agent1-ci.mjs
           python3 -m py_compile tools/satnav/unified-agent1-browser.py
@@ -77,7 +92,7 @@ jobs:
           retention-days: 14
 
   regional-interface-browser:
-    if: github.event.pull_request.head.ref == 'fix/protected-interface-regional-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201'
+    if: github.event.pull_request.head.ref == 'fix/protected-interface-regional-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201' || startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -118,7 +133,7 @@ jobs:
           retention-days: 14
 
   satnav-regional-convergence-browser:
-    if: github.event.pull_request.head.ref == 'feat/satnav-convergence-2km-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201'
+    if: github.event.pull_request.head.ref == 'feat/satnav-convergence-2km-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201' || startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -776,7 +791,7 @@ jobs:
           retention-days: 14
 
   ukpn-secondary-browser:
-    if: github.event.pull_request.head.ref == 'candidate/202612010912-ukpn-secondary-substations'
+    if: github.event.pull_request.head.ref == 'candidate/202612010912-ukpn-secondary-substations' || startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
