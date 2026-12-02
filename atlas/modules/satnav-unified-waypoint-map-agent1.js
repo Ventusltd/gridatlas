@@ -2,7 +2,7 @@
 void async function () {
   const root = new URL('../../../', location.href);
   const vendor = new URL('tools/satnav/vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/', root);
-  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers, prepareAssetDestination, rankHigherVoltage }] = await Promise.all([
+  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers, prepareAssetDestination, rankHigherVoltage }, {installUnifiedLayerSearch}, {validateDestinationLeg}] = await Promise.all([
     import(new URL('vendor/grid-distance-maths/src/geodesy.mjs', vendor)),
     import(new URL('nav/compass.mjs', vendor)),
     import(new URL('tools/satnav/line/position-overlay.mjs', root)),
@@ -10,6 +10,8 @@ void async function () {
     import(new URL('tools/satnav/guidance/ordered-convergence-2km.mjs', root)),
     import(new URL('tools/satnav/field-reliability/state.mjs', root)),
     import(new URL('tools/satnav/guidance/convergence-2km.mjs', root)),
+    import(new URL('atlas/modules/unified-layer-search-ui.mjs', root)),
+    import(new URL('atlas/modules/unified-destination-contract.mjs', root)),
   ]);
 
   const style = document.createElement('style');
@@ -18,7 +20,7 @@ void async function () {
     #satnav-toggle:focus-visible{outline:2px solid white;outline-offset:2px}
     #satnav-compact[hidden],#satnav-access[hidden]{display:none!important}
     #satnav-compact,#satnav-access{position:fixed;left:max(8px,env(safe-area-inset-left));color:#e4f7f7;font:13px/1.3 system-ui,sans-serif;z-index:10030}
-    #satnav-compact{top:calc(var(--satnav-anchor,100px) + 48px);width:min(260px,calc(100vw - 20px));display:grid;gap:4px;max-height:min(45dvh,calc(100dvh - var(--satnav-anchor,100px) - 100px));overflow:auto;overscroll-behavior:contain}
+    #satnav-compact{top:calc(var(--satnav-anchor,100px) + 48px);width:min(260px,calc(100vw - 20px));display:grid;gap:4px;max-height:min(45dvh,max(64px,calc(100dvh - var(--satnav-anchor,100px) - 56px)));overflow:auto;overscroll-behavior:contain}
     #satnav-compact [hidden],#satnav-compact :empty.satnav-readout,#satnav-field-tools:empty{display:none!important}
     #satnav-compact button,#satnav-access{background:#081820ed;color:#e4f7f7;border:1px solid #367078;border-radius:6px}
     #satnav-compact button{min-width:0;min-height:44px;padding:4px 7px;font:inherit;touch-action:manipulation;cursor:pointer}
@@ -103,6 +105,8 @@ void async function () {
   // The model records reversible coordinate edits. Keep matching endpoint roles with each edit.
   let history = [], localPlan = null;
   let map = null, fix = null, watch = null, generation = 0, pendingLocation = false;
+  let followCamera = false, layerSearch = null;
+  const pauseFollow = () => { if (followCamera) { followCamera = false; render(); } };
   let resumedAt = null, lastFixMs = -Infinity, permissionDenied = false;
   let notice = '', planData = collection([]), positionData = collection([]);
   let planDirty = true, positionDirty = true, planDistance = 0, longLegs = 0, dateLineLegs = 0;
@@ -327,7 +331,7 @@ void async function () {
     controls.from.disabled = controls.to.disabled = controls.location.disabled = !map;
     controls.add.disabled = !map || count >= snapshot.maxPins;
     controls.stop.disabled = watch === null;
-    updateText(controls.location, watch !== null ? 'Centre GPS' : roles.from ? 'Start GPS' : 'My location');
+    updateText(controls.location, watch !== null ? (followCamera ? 'Following GPS' : 'Resume follow') : roles.from ? 'Start GPS' : 'My location');
     controls.undo.disabled = !localPlan && !history.length;
     controls.edit.disabled = !count || Boolean(localPlan);
     controls.edit.setAttribute('aria-expanded', String(!controls.editor.hidden));
@@ -414,6 +418,7 @@ void async function () {
     generation++;
     if (watch !== null) navigator.geolocation.clearWatch(watch);
     watch = null;
+    followCamera = false;
     lastFixMs = -Infinity;
     pendingLocation = false;
     notice = message;
@@ -422,18 +427,20 @@ void async function () {
     render();
   }
   function centreOnFix() {
-    if (!pendingLocation || compass.fixQuality(fix) !== 'usable') return;
+    if ((!pendingLocation && !followCamera) || compass.fixQuality(fix) !== 'usable') return;
+    const first = pendingLocation;
     pendingLocation = false;
     const at = [fix.longitude,fix.latitude];
     // An imported or hand-picked start belongs to the plan. Starting the GPS
     // centres the map. Only an empty FROM field takes this first measured fix.
-    try { if (!roles.from) setPin('from', at, true); }
+    try { if (first && !roles.from) setPin('from', at, true); }
     catch (error) { notice = error.message; return; }
-    map?.jumpTo({center:at,zoom:Math.max(15,map.getZoom())});
+    map?.jumpTo({center:at});
   }
   controls.location.onclick = () => {
     if (!isSecureContext || !navigator.geolocation) {notice = 'Location needs HTTPS and device GPS';render();return;}
     pendingLocation = true;
+    followCamera = true;
     permissionDenied = false;
     picking = null;
     notice = 'Waiting for GPS';
@@ -588,14 +595,17 @@ void async function () {
     const next = window.__GRIDATLAS_V9_MAP__;
     if (next && next.getLayer('l-sat') && next !== map) {
       map?.off('click',mapClick);
+      map?.off('dragstart',pauseFollow);
       map = next;
       planDirty = positionDirty = true;
       map.on('click',mapClick);
+      map.on('dragstart',pauseFollow);
       map.resize();
       notify('map',map);
     }
     if (fix && compass.fixQuality(fix) === 'stale') {setFix(null);notice = 'GPS fix is stale';}
     installAssetActions();
+    if (!layerSearch) layerSearch = installUnifiedLayerSearch(document);
     render();
   }
   panel.satnavSurvey = Object.freeze({
@@ -613,6 +623,26 @@ void async function () {
     leaveExample,
     isExample: () => Boolean(localPlan),
     setDestination: at => { const changed = setPin('to', at); picking = null; render(); return changed; },
+    isFollowing: () => followCamera,
+    transferSearchDestination(handle) {
+      const at = handle?.at;
+      if (!map || localPlan) return {ok:false,reason:'Return to your own plan first'};
+      if (watch !== null) {
+        const result = prepareAssetDestination(maths,fix,at,true,fieldState(fix).gpsState);
+        if (!result.ok) return result;
+        replacePlan(result.coordinates);
+      } else {
+        const pins = snapshot.pins.map(pin=>pin.coordinate);
+        if (roles.to) pins.pop();
+        const previous = pins.at(-1) || null;
+        const result = validateDestinationLeg(previous,at,(a,b)=>maths.distanceKm(...a,...b));
+        if (!result.ok) return result;
+        if (previous && classifyDirectLeg(maths,previous,at).status !== 'ok') return {ok:false,reason:'Unsupported direct leg'};
+        if (!setPin('to',at)) return {ok:false,reason:'Destination unchanged'};
+      }
+      picking = null; notice = 'Destination: ' + handle.label; setPanelOpen(true);
+      return {ok:true};
+    },
     setClosedLoop(enabled) {
       if (enabled && (!roles.from || snapshot.pins.length < 3 || snapshot.pins.length >= snapshot.maxPins)) return false;
       const previous = closed;
