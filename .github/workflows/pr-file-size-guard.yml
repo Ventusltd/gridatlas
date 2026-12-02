@@ -66,6 +66,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612020205/
           "$RUNNER_TEMP/g203/bin/python" tools/satnav/g203-dock-browser.py
+          "$RUNNER_TEMP/g203/bin/python" tools/satnav/g203-viewport-browser.py
 
 
   unified-shell-agent1:
