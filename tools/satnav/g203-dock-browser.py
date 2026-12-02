@@ -1,4 +1,4 @@
-"""G203 real-map dock comparison; verify semantic controls, not tray child count."""
+"""G203-01 real-map dock comparison; injected layout is not a published release."""
 import os
 import json
 import re
@@ -46,26 +46,13 @@ def run(browser,name,w,h):
         assert toggle.get_attribute('aria-expanded')!=initial
         toggle.click()
         assert toggle.get_attribute('aria-expanded')==initial
-        # Scope and Clear are adopted into the native Scope menu. Tools is
-        # retained but hidden by that same menu owner; do not remove it.
+        # Native regional menu adopts Scope/Clear and retains hidden Tools.
+        # Prove the functions remain present and operational; no child-count shortcut.
         tray=page.locator('#gridatlas-mobile-tray')
         for label in ('Grid','Subs'):
-            chip=tray.locator('button').filter(has_text=re.compile(label+r'
-        assert page.locator('#g203-native-dock #satnav-toggle').count()==1
-        assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
-        print(name,w,h,'composed candidate geometry, semantic native control and opt-in UKPN checks PASS',flush=True)
-if __name__=='__main__':
-    with sync_playwright() as p:
-        for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):
-            opts={'args':['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']} if name=='chromium' else {}
-            browser=getattr(p,name).launch(**opts)
-            try:
-                for w,h in VIEWS:run(browser,name,w,h)
-            finally:browser.close()
-))
+            chip=tray.locator('button').filter(has_text=re.compile(label+r'$'))
             assert chip.count()==1, (label,page.evaluate(INVENTORY))
             chip.wait_for(state='visible')
-            page.wait_for_function('label=>[...document.querySelectorAll("#gridatlas-mobile-tray>button")].some(b=>b.textContent.trim().endsWith(label)&&!b.disabled)',arg=label)
             ids=['400','275','220','132','66'] if label=='Grid' else ['subs']
             boxes=page.locator('#scada-ui-container input[data-layer-id]').evaluate_all('(a,ids)=>a.filter(b=>ids.includes(b.dataset.layerId)).map(b=>({id:b.dataset.layerId,checked:b.checked}))',ids)
             assert sorted(b['id'] for b in boxes)==sorted(ids), boxes
@@ -82,46 +69,10 @@ if __name__=='__main__':
         tools=tray.locator('button').filter(has_text=re.compile(r'^Tools'))
         assert tools.count()==1, 'original Tools control missing'
         assert menu.locator('.gm-title').count()==6, 'replacement native menus missing'
-        scope_title=menu.locator('.gm-title').filter(has_text=re.compile(r'^Scope
-        assert page.locator('#g203-native-dock #satnav-toggle').count()==1
-        assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
-        print(name,w,h,'composed candidate geometry, hit targets and native SatNav handler PASS',flush=True)
-if __name__=='__main__':
-    with sync_playwright() as p:
-        for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):
-            opts={'args':['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']} if name=='chromium' else {}
-            browser=getattr(p,name).launch(**opts)
-            try:
-                for w,h in VIEWS:run(browser,name,w,h)
-            finally:browser.close()
-))
+        scope_title=menu.locator('.gm-title').filter(has_text=re.compile(r'^Scope$'))
         scope_title.click()
-        scope=menu.locator('button').filter(has_text=re.compile(r'◎ Scope
-        assert page.locator('#g203-native-dock #satnav-toggle').count()==1
-        assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
-        print(name,w,h,'composed candidate geometry, hit targets and native SatNav handler PASS',flush=True)
-if __name__=='__main__':
-    with sync_playwright() as p:
-        for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):
-            opts={'args':['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']} if name=='chromium' else {}
-            browser=getattr(p,name).launch(**opts)
-            try:
-                for w,h in VIEWS:run(browser,name,w,h)
-            finally:browser.close()
-))
-        clear=menu.locator('button').filter(has_text=re.compile(r'✕ Clear
-        assert page.locator('#g203-native-dock #satnav-toggle').count()==1
-        assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
-        print(name,w,h,'composed candidate geometry, hit targets and native SatNav handler PASS',flush=True)
-if __name__=='__main__':
-    with sync_playwright() as p:
-        for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):
-            opts={'args':['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']} if name=='chromium' else {}
-            browser=getattr(p,name).launch(**opts)
-            try:
-                for w,h in VIEWS:run(browser,name,w,h)
-            finally:browser.close()
-))
+        scope=menu.locator('button').filter(has_text=re.compile(r'◎ Scope$'))
+        clear=menu.locator('button').filter(has_text=re.compile(r'✕ Clear$'))
         for control in (scope,clear,menu.locator('#btn-gridpoint')):
             assert control.count()==1
             control.wait_for(state='visible')
@@ -144,7 +95,7 @@ if __name__=='__main__':
         assert page.evaluate(state_js)[key]==before[key]
         assert page.locator('#g203-native-dock #satnav-toggle').count()==1
         assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
-        print(name,w,h,'composed candidate geometry, hit targets and native SatNav handler PASS',flush=True)
+        print(name,w,h,'composed candidate geometry, semantic native controls and opt-in UKPN PASS',flush=True)
 if __name__=='__main__':
     with sync_playwright() as p:
         for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):
