@@ -30,6 +30,39 @@ def check(browser, name, width, height):
             window.__unifiedTestMap=window.__GRIDATLAS_V9_MAP__;
             window.__unifiedTestMap.jumpTo({center:[-.4,51.55],zoom:12});
         }""")
+        # Deterministic provider fixture; the actual native gazetteer and SatNav
+        # controller run in the browser, not a mocked transfer implementation.
+        page.route('https://api.postcodes.io/postcodes/HA46AA', lambda route: route.fulfill(
+            json={'result': {'postcode':'HA4 6AA','longitude':-.4,'latitude':51.555,
+                             'admin_district':'Hillingdon'}}))
+        search.fill('HA4 6AA')
+        search.press('Enter')
+        transfer = page.get_by_role('button',name='Use as SatNav destination',exact=True)
+        # The REPD lane can also return matching projects; select the UK result action.
+        uk = page.locator('#search-results .search-result-item[data-location-kind="postcode"]')
+        expect(uk).to_be_visible(timeout=120000)
+        uk.locator('xpath=following-sibling::button[1]').click()
+        expect(panel).to_be_visible()
+        assert page.evaluate("document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()") == [None,[-.4,51.555]]
+        assert page.evaluate('window.__lineGpsTest.records') == {'starts':[],'stops':[]}
+        toggle.click()
+        # Grid menu uses its original proxy controls; the search projection must
+        # preserve the entire underlying checkbox inventory and selection.
+        grid = page.locator('#gridatlas-menu-bar .gm-title').filter(has_text='Grid')
+        grid.click()
+        layer_search=page.get_by_role('searchbox',name='Search layers')
+        expect(layer_search).to_be_visible(timeout=30000)
+        selection = """() => [...document.querySelectorAll('#scada-ui-container input[type=checkbox][data-layer-id],#scada-ui-container input[type=checkbox][data-pn-layer]')].map(x=>[x.getAttribute('data-layer-id')||x.getAttribute('data-pn-layer'),x.checked])"""
+        native_before=page.evaluate(selection)
+        assert len(native_before)==64, native_before
+        for query in ['UKPN','11 kV']:
+            layer_search.fill(query)
+            assert int(page.locator('#unified-layer-search').get_attribute('data-total'))>0
+            assert page.evaluate(selection)==native_before
+        page.locator('#unified-layer-search').get_by_role('button',name='Clear',exact=True).click()
+        assert page.evaluate(selection)==native_before
+        grid.click()
+        expect(layer_search).to_be_hidden()
         page.screenshot(path=str(out/f'{name}-{width}x{height}-default.png'))
         toggle.click()
         expect(panel).to_be_visible()
