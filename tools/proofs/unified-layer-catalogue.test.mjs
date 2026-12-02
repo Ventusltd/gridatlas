@@ -40,6 +40,40 @@ function runCatalogueChecks(createLayerCatalogue,normalizeLayerText) {
   eq(catalogue.remove('late'),true,'remove');
   eq(catalogue.search('renamed').total,0,'removed');
   eq(Object.isFrozen(catalogue.search('solar').rows[0]),true,'immutable row');
+
+  // Independent adversarial oracle: complete voltage tokens must never fuzzy-match.
+  const voltages=createLayerCatalogue([
+    {id:'lv',label:'400 V LV'},
+    {id:'4',label:'4 kV'},
+    {id:'11',label:'11-kV',operator:'UKPN'},
+    {id:'211',label:'211 kV',operator:'UKPN'},
+    {id:'33',label:'33 kV'},
+    {id:'133',label:'133 kV'},
+    {id:'400',label:'400 kV'},
+    {id:'1400',label:'1400 kV'},
+    {id:'low',label:'0.11 kV'},
+    {id:'power',label:'11 kVA transformer'},
+    {id:'mixed',label:'33/11 kV substation',voltage:'33 kV / 11 kV'},
+    {id:'fraction',label:'333.3 V'}
+  ]);
+  const sortedIds=q=>id(voltages.search(q)).sort();
+  for(const q of ['11 kV','11000 V','11kV','11-kV','11–kV','11 kV.','011.00 kV'])
+    eq(sortedIds(q),['11','mixed'],'exact '+q);
+  eq(sortedIds('UKPN. 11 kV'),['11'],'mixed punctuation and voltage');
+  eq(sortedIds('33 kV'),['33','mixed'],'33 not 133');
+  eq(sortedIds('4 kV'),['4'],'4 not 400 V');
+  eq(sortedIds('400 kV'),['400'],'400 not 1400 kV');
+  eq(sortedIds('400 V'),['lv'],'400 V equivalence');
+  eq(sortedIds('.4 kV'),['lv'],'leading decimal');
+  eq(sortedIds('0.4kV'),['lv'],'decimal');
+  eq(sortedIds('110 V'),['low'],'small decimal');
+  eq(sortedIds('0.3333 kV'),['fraction'],'fractional V exact conversion');
+  eq(sortedIds('33 kV 11 kV'),['mixed'],'multiple complete voltage constraints');
+  eq(sortedIds('transform'),['power'],'ordinary text prefix');
+  eq(sortedIds('nsform'),['power'],'ordinary text substring');
+  eq(sortedIds('UKPN.'),['11','211'],'trailing punctuation');
+  eq(Object.isFrozen(catalogue.search('solar').rows[0].aliases),true,'immutable aliases');
+  throws(()=>catalogue.search('',{page:Number.MAX_SAFE_INTEGER,pageSize:100}),'unsafe offset');
   const benchmarks=[];
   for(const n of [1000,5000,10000]){
     const fixture=Array.from({length:n},(_,i)=>({id:`layer-${String(i).padStart(5,'0')}`,label:`Asset ${String(i).padStart(5,'0')}`,category:i%2?'Transmission':'Distribution',operator:i%5?'Other':'UKPN',voltage:i%3?'400 kV':'11 kV',aliases:[`sector ${i%7}`]}));
