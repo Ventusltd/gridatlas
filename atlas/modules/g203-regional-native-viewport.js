@@ -1308,7 +1308,7 @@ window.initVentusMap = function({ config, center, zoom }) {
         const b = map.getBounds();
         const bounds = [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
         const key = bounds.map(v=>v.toFixed(5)).join(',');
-        if (ukpnViewportWanted?.key === key || ukpnViewportLoaded === key) return;
+        if (ukpnViewportWanted?.key === key || (!ukpnViewportWanted && ukpnViewportLoaded === key)) return;
         ukpnViewportWanted = {key,bounds,epoch:++ukpnViewportEpoch};
         void drainUKPNViewport();
     }
