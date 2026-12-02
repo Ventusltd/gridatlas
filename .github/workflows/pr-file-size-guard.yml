@@ -25,6 +25,43 @@ concurrency:
 
 jobs:
 
+  g203-dock-browser:
+    if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Check candidate syntax
+        run: |
+          node --check atlas/modules/g203-compact-dock.js
+          node --check atlas/modules/g203-vicinity-controls-rescue.js
+          python3 -m py_compile tools/satnav/g203-dock-browser.py
+      - name: Install browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/g203"
+          "$RUNNER_TEMP/g203/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/g203/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Compare V9.201 and V9.202 and exercise isolated dock candidate
+        env:
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/g203-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612020205/
+          "$RUNNER_TEMP/g203/bin/python" tools/satnav/g203-dock-browser.py
+
+
   unified-shell-agent1:
     if: startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
     runs-on: ubuntu-24.04
