@@ -2,7 +2,9 @@
 void async function () {
   const root = new URL('../../../', location.href);
   const vendor = new URL('tools/satnav/vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/', root);
-  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers, prepareAssetDestination, rankHigherVoltage }, {installUnifiedLayerSearch}, {validateDestinationLeg}] = await Promise.all([
+  let installUnifiedLayerSearch = null;
+  void import(new URL('atlas/modules/unified-layer-search-ui.mjs', root)).then(module => {installUnifiedLayerSearch=module.installUnifiedLayerSearch;}).catch(error => console.error('Optional Layers search unavailable; native Layers retained',error));
+  const [maths, compass, { point }, { createWaypointState }, { createWaypointGuidance }, { assessFieldState }, { classifyDirectLeg, directLegGeometry, reconcileNavigationLayers, prepareAssetDestination, rankHigherVoltage }, {validateDestinationLeg}] = await Promise.all([
     import(new URL('vendor/grid-distance-maths/src/geodesy.mjs', vendor)),
     import(new URL('nav/compass.mjs', vendor)),
     import(new URL('tools/satnav/line/position-overlay.mjs', root)),
@@ -10,7 +12,6 @@ void async function () {
     import(new URL('tools/satnav/guidance/ordered-convergence-2km.mjs', root)),
     import(new URL('tools/satnav/field-reliability/state.mjs', root)),
     import(new URL('tools/satnav/guidance/convergence-2km.mjs', root)),
-    import(new URL('atlas/modules/unified-layer-search-ui.mjs', root)),
     import(new URL('atlas/modules/unified-destination-contract.mjs', root)),
   ]);
 
@@ -605,7 +606,10 @@ void async function () {
     }
     if (fix && compass.fixQuality(fix) === 'stale') {setFix(null);notice = 'GPS fix is stale';}
     installAssetActions();
-    if (!layerSearch) layerSearch = installUnifiedLayerSearch(document);
+    if (!layerSearch && installUnifiedLayerSearch) {
+      try {layerSearch = installUnifiedLayerSearch(document);}
+      catch(error){installUnifiedLayerSearch=null;console.error('Optional Layers search unavailable; native Layers retained',error);}
+    }
     render();
   }
   panel.satnavSurvey = Object.freeze({

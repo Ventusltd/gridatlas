@@ -47,7 +47,7 @@
   let debounceTimer = null;
   let activeQuerySerial = 0;
   let destinationGate = null;
-  const destinationModule = import(new URL('../../../atlas/modules/unified-destination-contract.mjs', location.href));
+  void import(new URL('../../../atlas/modules/unified-destination-contract.mjs', location.href)).then(module => {destinationGate=module.createDestinationGate();}).catch(error => console.error('SatNav destination integration unavailable',error));
   function invalidateSearch() {
     ++activeQuerySerial; clearTimeout(debounceTimer); debounceTimer=null; destinationGate?.invalidate();
   }
@@ -669,14 +669,27 @@
     resultsEl.style.display = 'block';
     resultsEl.innerHTML = '<div class="search-no-results">Searching REPD projects, postcodes, addresses and places…</div>';
     try {
-      const [results, ukLocations, rawGlobalLocations] = await Promise.all([
+      const lanes = await Promise.allSettled([
         queryOfficialRepd(query, serial),
         queryUkGazetteer(query),
         includeGlobal ? queryGlobalGazetteer(query) : Promise.resolve([])
       ]);
       if (serial !== activeQuerySerial) return;
+      const names = ['REPD project','UK location','Global location'];
+      const failed = lanes.flatMap((lane,i) => lane.status==='rejected' ? [names[i]] : []);
+      lanes.forEach((lane,i)=>{if(lane.status==='rejected')state.failures.push({query,lane:names[i],message:String(lane.reason?.message||lane.reason)});});
+      const [results,ukLocations,rawGlobalLocations]=lanes.map(lane=>lane.status==='fulfilled'?lane.value:[]);
       const globalLocations = dedupeGlobalLocations(ukLocations, rawGlobalLocations);
       renderResults(results, resultsEl, ukLocations, globalLocations,ticket);
+      if (failed.length) {
+        const warning=document.createElement('div'); warning.className='search-no-results'; warning.setAttribute('role','status');
+        warning.textContent=failed.join(', ')+' search unavailable; results from available sources only.';
+        if(!results.length&&!ukLocations.length&&!globalLocations.length) resultsEl.replaceChildren(warning);
+        else resultsEl.append(warning);
+      }
+      if (!ticket && (results.length||ukLocations.length||globalLocations.length)) {
+        const warning=document.createElement('div');warning.className='search-no-results';warning.textContent='SatNav transfer not ready; retry search to transfer a destination.';resultsEl.append(warning);
+      }
     } catch (error) {
       if (serial !== activeQuerySerial) return;
       state.failures.push({ query, message: String(error?.message || error) });
@@ -948,8 +961,6 @@
 
   window.addEventListener('DOMContentLoaded', async () => {
     try {
-      try { destinationGate = (await destinationModule).createDestinationGate(); }
-      catch (error) { console.error('SatNav destination integration unavailable',error); }
       bindSearch();
       const input = document.getElementById('search-input');
       const resultsEl = document.getElementById('search-results');
