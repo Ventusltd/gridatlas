@@ -24,6 +24,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  unified-shell-agent1:
+    if: startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Validate unified cartridge syntax and compose immutable baseline
+        run: |
+          node --check atlas/modules/satnav-unified-waypoint-map-agent1.js
+          node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
+          node tools/satnav/build-unified-agent1-ci.mjs
+          python3 -m py_compile tools/satnav/unified-agent1-browser.py
+          git diff --check
+          git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
+      - name: Install isolated browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/unified-agent1"
+          "$RUNNER_TEMP/unified-agent1/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/unified-agent1/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Unified shell and GPS continuity
+        env:
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+          UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/satnav-unified-agent1-ci/
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/unified-agent1-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "$UNIFIED_TEST_URL"
+          "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/unified-agent1-browser.py
+          git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: unified-agent1-${{ matrix.browser }}-${{ github.run_id }}
+          path: |
+            work/unified-agent1
+            ${{ runner.temp }}/unified-agent1-server.log
+            atlas/v/satnav-unified-agent1-ci/current.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   regional-interface-browser:
     if: github.event.pull_request.head.ref == 'fix/protected-interface-regional-20261201' || github.event.pull_request.head.ref == 'integration/gridatlas-satnav-20261201'
     runs-on: ubuntu-24.04
