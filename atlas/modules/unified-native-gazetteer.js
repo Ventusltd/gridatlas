@@ -49,7 +49,7 @@
   let destinationGate = null;
   const destinationModule = import(new URL('../../../atlas/modules/unified-destination-contract.mjs', location.href));
   function invalidateSearch() {
-    ++activeQuerySerial; clearTimeout(debounceTimer); destinationGate?.invalidate();
+    ++activeQuerySerial; clearTimeout(debounceTimer); debounceTimer=null; destinationGate?.invalidate();
   }
 
   function invariant(condition, message) {
@@ -592,6 +592,9 @@
       const handle = byResult.get(result); if (!handle) return;
       const button = document.createElement('button'); button.type='button';
       button.textContent='Use as SatNav destination';
+      if (result.kind === 'postcode' || result.kind === 'postcode_district') {
+        const precision=document.createElement('small'); precision.textContent='Approximate postcode location; check the actual entrance.'; resultsEl.append(precision);
+      }
       button.style.cssText='min-height:44px;width:100%;background:#10252a;color:#aef8ff;border:1px solid #467781;cursor:pointer';
       const status = document.createElement('div'); status.setAttribute('role','status');
       button.addEventListener('click',event=>{
@@ -654,6 +657,7 @@
   }
 
   async function executeSearch(input, resultsEl, includeGlobal = false) {
+    debounceTimer=null;
     const serial = ++activeQuerySerial;
     const query = input.value.trim();
     const ticket = destinationGate?.beginRequest(destinationGate.onInput(query));
@@ -934,7 +938,7 @@
 
     document.addEventListener('pointerdown',event=>{
       if (!resultsEl.contains(event.target) && event.target!==input && event.target!==button && !button.contains(event.target)) {
-        if (resultsEl.style.display!=='none') {invalidateSearch();resultsEl.style.display='none';}
+        if (debounceTimer!==null || resultsEl.style.display!=='none') {invalidateSearch();resultsEl.style.display='none';}
       }
     },true);
     state.retry_exact_deep_link = (ownerEpoch) =>
