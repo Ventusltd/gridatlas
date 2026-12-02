@@ -94,7 +94,19 @@ jobs:
       - name: Verify exact composition and historical protection
         run: |
           git diff --exit-code 10bda3b7916f3eb1a37219e8ac13b3b3631ae0af HEAD -- atlas/current.json STATE.md atlas/releases/ atlas/v/202612020056/ atlas/v/202612020205/ data/
-          git diff --check 10bda3b7916f3eb1a37219e8ac13b3b3631ae0af HEAD
+          # The native derivative retains historical whitespace byte-for-byte.
+          # Check the actual new/changed lines against the pinned predecessor,
+          # and retain the normal Git whitespace check for every other path.
+          git diff --check 10bda3b7916f3eb1a37219e8ac13b3b3631ae0af HEAD -- . ':!atlas/modules/g203-regional-native-viewport.js'
+          python3 - <<'PY'
+          from pathlib import Path
+          from difflib import SequenceMatcher
+          a=Path('atlas/modules/202612012117-regional-native.js').read_text().splitlines()
+          b=Path('atlas/modules/g203-regional-native-viewport.js').read_text().splitlines()
+          for tag,_,__,i,j in SequenceMatcher(None,a,b,autojunk=False).get_opcodes():
+              if tag in ('insert','replace'):
+                  assert all(x==x.rstrip(' \t') for x in b[i:j]), (i,j)
+          PY
           test "$(git ls-tree -r --name-only HEAD .github/workflows | grep -Ec '\.(yml|yaml)    if: startsWith(github.event.pull_request.head.ref, 'integration/unified-shell-')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
