@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-file-size-guard-${{ github.event.pull_request.number }}
+  # G203 exact-SHA runs retain predecessor soak diagnostics; other PRs keep normal cancellation.
+  group: pr-file-size-guard-${{ github.event.pull_request.number }}${{ github.event.pull_request.head.ref == 'g203-01-compact-dock' && format('-{0}', github.event.pull_request.head.sha) || '' }}
   cancel-in-progress: true
 
 jobs:
