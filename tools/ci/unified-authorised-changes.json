@@ -80,6 +80,34 @@
     "tools/proofs/202612020056-unified-owner-test.proof.mjs": {
       "status": "A",
       "purpose": "Mandatory generation-specific proof of retained cartridges, runtime hashes, immutable router, production fallback and destination/catalogue regressions"
+    },
+    "atlas/modules/202612020205-secondary-neon-engine.js": {
+      "status": "A",
+      "purpose": "New immutable native secondary neon derivative"
+    },
+    "atlas/modules/202612020205-unified-satnav-dock.js": {
+      "status": "A",
+      "purpose": "New immutable SatNav dock derivative"
+    },
+    "tools/proofs/202612020205-owner-test.proof.mjs": {
+      "status": "A",
+      "purpose": "Generation proof"
+    },
+    "tools/satnav/v9202-neon-dock-browser.py": {
+      "status": "A",
+      "purpose": "Actual secondary geometry and dock acceptance"
+    },
+    "atlas/v/202612020205/current.json": {
+      "status": "A",
+      "purpose": "Numbered owner-test manifest"
+    },
+    "atlas/v/202612020205/index.html": {
+      "status": "A",
+      "purpose": "Byte-identical immutable router"
+    },
+    "atlas/manifests/202612020205-composition.json": {
+      "status": "A",
+      "purpose": "Canonical successor ledger"
     }
   }
 }
