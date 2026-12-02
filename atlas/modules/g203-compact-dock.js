@@ -9,6 +9,8 @@
     html[data-g203-compact-dock]{
       --g203-w:clamp(44px,calc((var(--g203-map-width,100vw) - 28px)/4),68px);
       --g203-step:calc(var(--g203-w) + 4px);
+      --g203-dock-clearance:56px;
+      --g203-right:max(calc(var(--g203-map-right,0px) + 8px),calc(env(safe-area-inset-right,0px) + 8px));
       --g203-x:max(calc(var(--g203-map-left,0px) + 8px),calc(env(safe-area-inset-left,0px) + 8px));
       --g203-y:max(calc(var(--g203-map-bottom,0px) + 8px),calc(env(safe-area-inset-bottom,0px) + 8px));
     }
@@ -29,10 +31,10 @@
     html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(4),
     html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(5){
       left:auto!important;bottom:calc(var(--g203-y) + 48px)!important;
-      right:max(8px,calc(env(safe-area-inset-right,0px) + 8px))!important;
+      right:var(--g203-right)!important;
     }
-    html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(1){right:calc(max(8px,calc(env(safe-area-inset-right,0px) + 8px)) + var(--g203-step)*2)!important}
-    html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(4){right:calc(max(8px,calc(env(safe-area-inset-right,0px) + 8px)) + var(--g203-step))!important}
+    html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(1){right:calc(var(--g203-right) + var(--g203-step)*2)!important}
+    html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(4){right:calc(var(--g203-right) + var(--g203-step))!important}
     html[data-g203-compact-dock] :is(#satnav-toggle,#gridatlas-dash-toggle,#gridatlas-mobile-tray>button:nth-child(2),#gridatlas-mobile-tray>button:nth-child(3)){font-size:0!important}
     html[data-g203-compact-dock] :is(#satnav-toggle,#gridatlas-dash-toggle,#gridatlas-mobile-tray>button:nth-child(2),#gridatlas-mobile-tray>button:nth-child(3))::after{font:600 11px/1 system-ui,sans-serif}
     html[data-g203-compact-dock] #satnav-toggle::after{content:'SATNAV'}
@@ -41,7 +43,7 @@
     html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(2)::after{content:'GRID'}
     html[data-g203-compact-dock] #gridatlas-mobile-tray>button:nth-child(3)::after{content:'SUBS'}
     html[data-g203-compact-dock] #gridatlas-dash-toggle::after{content:'LAYERS'}
-    html[data-g203-compact-dock] #satnav-access{bottom:calc(var(--g203-y) + 48px)!important;max-width:calc(var(--g203-step)*2 - 8px)!important}
+    html[data-g203-compact-dock] #satnav-access{bottom:calc(var(--g203-y) + 48px)!important;max-width:max(70px,calc(var(--g203-map-width,100vw) - var(--g203-step)*3 - 24px))!important}
   `;
   D.head.append(style);
   root.setAttribute('data-g203-compact-dock','');
@@ -58,6 +60,7 @@
     const right=Math.max(left,Math.min(width,bounds?.right??width));
     const bottom=Math.max(0,Math.min(height,bounds?.bottom??height));
     root.style.setProperty('--g203-map-left',left+'px');
+    root.style.setProperty('--g203-map-right',Math.max(0,width-right)+'px');
     root.style.setProperty('--g203-map-width',Math.max(0,right-left)+'px');
     root.style.setProperty('--g203-map-bottom',Math.max(0,height-bottom)+'px');
     const layers=D.getElementById('gridatlas-dash-toggle');
