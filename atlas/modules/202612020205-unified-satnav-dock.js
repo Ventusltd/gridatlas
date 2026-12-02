@@ -525,7 +525,7 @@ void async function () {
     };
     let gridRequest = 0;
     const neon = () => window.__GRIDATLAS_NEON_LINKS__;
-    const clean = new MutationObserver(() => {if (!current()) {++gridRequest;neon()?.clearSecondaryLinks?.(site);clean.disconnect();}});
+    const clean = new MutationObserver(() => {if (!card.isConnected || card.dataset.site!==site) {++gridRequest;neon()?.clearSecondaryLinks?.(site);clean.disconnect();}});
     clean.observe(map.getContainer(),{childList:true,subtree:true,attributes:true,attributeFilter:['data-site']});
     actions.append(button('Ventus Grid Engine', async () => {
       const request = ++gridRequest;
@@ -534,6 +534,7 @@ void async function () {
       neon()?.clearSecondaryLinks?.();
       const origin = selectedOrigin();
       if (!origin) { output.textContent = 'Selected asset unavailable'; return; }
+      const originalCamera = [map.getCenter().lng,map.getCenter().lat,map.getZoom(),map.getBearing(),map.getPitch()];
       output.textContent = 'Loading higher-voltage substations…';
       // Use the existing Grid Engine acquisition boundary, not a second dataset.
       try {
@@ -556,7 +557,7 @@ void async function () {
         if (!valid()) return;
         renderGridNodes(nodes, origin, valid);
         if (!ok) output.prepend('Neon geometry unavailable; retry. ');
-        else if (watch === null) {
+        else if (watch === null && [map.getCenter().lng,map.getCenter().lat,map.getZoom(),map.getBearing(),map.getPitch()].every((v,i)=>v===originalCamera[i])) {
           const points=[origin,...nodes.map(n=>n.at)];
           const bounds=[[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1]))],[Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]];
           map.fitBounds(bounds,{padding:Math.min(56,Math.floor(innerWidth/6),Math.floor(innerHeight/6)),maxZoom:13,duration:300});
