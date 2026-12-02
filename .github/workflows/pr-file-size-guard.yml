@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -55,10 +56,13 @@ jobs:
           git diff --no-renames --diff-filter=DMRTUXB --exit-code "$ORIGINAL_BASE" HEAD -- atlas/releases/ atlas/v/ atlas/manifests/ atlas/cartridges/ data/
           test "$(git ls-tree -r --name-only HEAD .github/workflows | grep -Ec '\.(yml|yaml)$')" = 9
           git diff --name-status --no-renames "$ORIGINAL_BASE" HEAD
+          python3 tools/ci/unified-preservation-gate.py
       - name: Validate unified cartridge syntax and compose immutable baseline
         run: |
           node --check atlas/modules/satnav-unified-waypoint-map-agent1.js
           node --test tools/proofs/unified-layer-catalogue.test.mjs
+          node --test tools/proofs/unified-destination-contract.test.mjs
+          node --test tools/proofs/unified-catalogue-independent.test.mjs
           node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
           node tools/satnav/build-unified-agent1-ci.mjs
           python3 -m py_compile tools/satnav/unified-agent1-browser.py
@@ -79,6 +83,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "$UNIFIED_TEST_URL"
           "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/unified-agent1-browser.py
+          "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/unified-gps-movement-browser.py
           git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -86,6 +91,7 @@ jobs:
           name: unified-agent1-${{ matrix.browser }}-${{ github.run_id }}
           path: |
             work/unified-agent1
+            work/unified-gps-movement
             ${{ runner.temp }}/unified-agent1-server.log
             atlas/v/satnav-unified-agent1-ci/current.json
           if-no-files-found: ignore
