@@ -56,6 +56,14 @@
     "tools/satnav/verify-unified-release.mjs": {
       "status": "A",
       "purpose": "Release manifest provenance verifier"
+    },
+    "atlas/modules/unified-layer-search-ui.mjs": {
+      "status": "A",
+      "purpose": "Existing G201-06 native layer search projection, preserves original controls"
+    },
+    "atlas/modules/unified-native-gazetteer.js": {
+      "status": "A",
+      "purpose": "Versioned derivative of historical native gazetteer; explicit SatNav destination and stale-result ownership"
     }
   }
 }
