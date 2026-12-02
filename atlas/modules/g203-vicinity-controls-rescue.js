@@ -18,9 +18,9 @@
    // context. Its huge z-index could not outrank the project card.
    const host=D.fullscreenElement||D.webkitFullscreenElement||D.body;
    if(!host)return;
+   if(D.documentElement.hasAttribute('data-g203-compact-dock')){b.hidden=false;qa.layers='native-compact-dock';return;}
    if(b.parentElement!==host)host.appendChild(b);
    b.hidden=false;
-   if(D.documentElement.hasAttribute('data-g203-compact-dock')){qa.layers='native-compact-dock';return;}
    const menu=D.getElementById('gridatlas-menu-bar'),map=W.__GRIDATLAS_V9_MAP__?.getContainer?.();
    const anchor=menu?.getBoundingClientRect?.().bottom??map?.getBoundingClientRect?.().top??0;
    const height=Math.max(80,W.innerHeight||D.documentElement.clientHeight||852);
