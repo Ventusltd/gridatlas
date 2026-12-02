@@ -23,6 +23,13 @@ LINE = """() => {
 }"""
 
 def check_asset_actions(page):
+    # UKPN OFF evicts its source. Re-enable is asynchronous; await a real
+    # point before selecting it. A missing point remains a test failure.
+    page.wait_for_function("""() => {
+      const m=window.__GRIDATLAS_V9_MAP__, d=window.__GRIDATLAS_UKPN_DATA__;
+      return d?.viewportQueries>0 && m.getSource('src-ukpn_secondary')
+        ?.serialize().data?.features?.some(f=>f.geometry?.type==='Point');
+    }""",timeout=120000)
     # Actual UKPN source and Grid Engine; GPS is the sole simulated sensor.
     page.evaluate("""() => {
       const m=window.__GRIDATLAS_V9_MAP__;
@@ -48,10 +55,18 @@ def check_asset_actions(page):
         const p=m.project(f.geometry.coordinates),x=r.left+p.x,y=r.top+p.y;
         if(x<8||y<8||x>innerWidth-8||y>innerHeight-8||document.elementFromPoint(x,y)!==c)continue;
         if(m.queryRenderedFeatures(p,{layers:['l-ukpn_secondary']})[0]?.properties?.name!==f.properties.name)continue;
-        return {x,y,site:f.properties.name};
+        return {x,y,site:f.properties.name,origin:f.geometry.coordinates};
       }
       return false;
     }""",timeout=60000).json_value()
+    # Verify the rendered feature is an actual native source row before
+    # opening its card; subsequent movement may evict that viewport.
+    assert page.evaluate("""hit=>{
+      const m=window.__GRIDATLAS_V9_MAP__;
+      return m.getSource('src-ukpn_secondary').serialize().data.features
+        .some(f=>String(f.id)===hit.site &&
+          JSON.stringify(f.geometry.coordinates)===JSON.stringify(hit.origin));
+    }""",hit)
     page.mouse.click(hit['x'],hit['y'])
     card=page.locator('[data-ukpn-detail][data-site]')
     expect(card).to_have_attribute('data-site',hit['site'],timeout=15000)
@@ -61,16 +76,13 @@ def check_asset_actions(page):
     engine.click()
     picks=actions.get_by_role('button',name='Use this destination',exact=True)
     expect(picks.first).to_be_visible(timeout=90000)
-    target=page.evaluate("""site => {
-      const s=document.querySelector('#satnav-compact').satnavSurvey;
-      const m=s.getMap(),e=window.__GRIDATLAS_NEON_LINKS__;
-      const f=m.getSource('src-ukpn_secondary').serialize().data.features.find(f=>String(f.id)===site);
-      const origin=f.geometry.coordinates;
+    target=page.evaluate("""origin => {
+      const e=window.__GRIDATLAS_NEON_LINKS__;
       const distance=typeof e.measure?.distanceKm==='function' ? (...args)=>e.measure.distanceKm(...args) : (...args)=>globalThis.VentusGridCompute.distanceKm(...args);
       return e.substations.filter(n=>n.at?.length===2 && n.at.every(Number.isFinite) && n.kv?.some?.(v=>Number.isFinite(v)&&v>=33))
         .map(n=>({name:String(n.name||'Unnamed mapped substation'),at:n.at,km:distance(...origin,...n.at)}))
         .filter(n=>Number.isFinite(n.km)&&n.km>0).sort((a,b)=>a.km-b.km||a.name.localeCompare(b.name))[0];
-    }""",hit['site'])
+    }""",hit['origin'])
     assert target and target['km']>0
     expect(picks.first.locator('..')).to_contain_text(target['name'])
     get_plan="document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()"
@@ -125,8 +137,9 @@ def check(browser, engine, viewport):
         page.wait_for_function(READY,timeout=120000)
         page.evaluate("""() => {
           const s=document.querySelector('#satnav-compact').satnavSurvey;
-          s.getMap().jumpTo({center:[-0.4,51.55],zoom:12});
-          s.replacePlan([[-0.4,51.55],[-0.4,51.555]]);
+          // Same pinned real UKPN coverage exercised by g203-viewport-browser.py.
+          s.getMap().jumpTo({center:[0.1,51.5],zoom:13});
+          s.replacePlan([[0.1,51.5],[0.1,51.505]]);
         }""")
         print('Before opening walking controls:',json.dumps(walk_diagnostic(page,engine,viewport)),flush=True)
         open_walk_panel(page)
@@ -136,11 +149,14 @@ def check(browser, engine, viewport):
         expect(start).to_be_enabled()
         print('Before Start Walk:',json.dumps(walk_diagnostic(page,engine,viewport)),flush=True)
         start.tap()
-        page.evaluate("window.__lineGpsTest.emit([-0.4,51.5505],4)")
+        page.evaluate("window.__lineGpsTest.emit([0.1,51.5005],4)")
         guidance=page.locator('#satnav-walk-guidance')
         expect(guidance).to_contain_text('Direct to pin',timeout=15000)
         page.wait_for_function(LINE,timeout=15000)
         before=guidance.inner_text()
+        # GPS may have followed at street zoom. Establish the known real
+        # acquisition viewport while retaining the active walk and line.
+        page.evaluate("()=>window.__GRIDATLAS_V9_MAP__.jumpTo({center:[0.1,51.5],zoom:13})")
         page.locator('#satnav-infrastructure summary').tap()
         for key, native in [('ukpn','ukpn_secondary'),('osm11','11kv')]:
             control=page.locator('#satnav-'+key)
@@ -150,19 +166,30 @@ def check(browser, engine, viewport):
             control.tap()
             expect(control).to_have_attribute('aria-pressed','true')
             assert checkbox.is_checked()
+            print('Awaiting native layer:',native,page.evaluate("""() => {
+              const m=window.__GRIDATLAS_V9_MAP__;
+              return {center:m.getCenter().toArray(),zoom:m.getZoom(),
+                ukpn:window.__GRIDATLAS_UKPN_DATA__};
+            }"""),flush=True)
             page.wait_for_function("""id => window.__GRIDATLAS_V9_MAP__.getSource('src-'+id)
                 ?.serialize().data?.features?.length>0""",arg=native,timeout=120000)
             page.wait_for_function(LINE,timeout=15000)
             assert page.evaluate('window.__lineGpsTest.records') == {'starts':[1],'stops':[]}
             assert page.evaluate("document.querySelector('#satnav-compact').satnavSurvey.isTracking()")
-            page.evaluate("window.__lineGpsTest.emit([-0.4,51.551],4)")
+            page.evaluate("window.__lineGpsTest.emit([0.1,51.501],4)")
             expect(guidance).to_contain_text('Direct to pin')
         expect(guidance).not_to_have_text(before)
         for key,native in [('osm11','11kv'),('ukpn','ukpn_secondary')]:
             page.locator('#satnav-'+key).tap()
             assert not page.locator('#scada-ui-container input[data-layer-id="'+native+'"]').is_checked()
             page.wait_for_function(LINE,timeout=15000)
+        # Confirm eviction before requesting a fresh viewport; no stale
+        # feature can satisfy the subsequent real-asset selection.
+        page.wait_for_function("""()=>window.__GRIDATLAS_V9_MAP__
+          .getSource('src-ukpn_secondary').serialize().data.features.length===0""",timeout=30000)
+        page.evaluate("()=>window.__GRIDATLAS_V9_MAP__.jumpTo({center:[0.1,51.5],zoom:13})")
         page.locator('#satnav-ukpn').tap()
+        expect(page.locator('#satnav-ukpn')).to_have_attribute('aria-pressed','true')
         page.locator('#satnav-infrastructure summary').tap()
         check_asset_actions(page)
         open_walk_panel(page)
@@ -184,6 +211,8 @@ if __name__=='__main__':
                         check(browser,name,viewport)
                     except Exception as exc:
                         failures.append((name,viewport,str(exc)))
+                        import traceback
+                        traceback.print_exc()
                         print('FAIL',failures[-1],flush=True)
             finally:
                 browser.close()
