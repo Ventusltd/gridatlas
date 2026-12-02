@@ -17,6 +17,18 @@ assert.ok(old);
 const modulePath='../../modules/satnav-unified-waypoint-map-agent1.js';
 const bytes=read(resolve(out,modulePath));
 Object.assign(old,{path:modulePath,sha256:sha(bytes),bytes:bytes.length,source:'Agent 1 unified shell derivative'});
+// Reuse native search via a new derivative; never modify the historical cartridge.
+const search=manifest.cartridges.find(c=>c.id==='uk-gazetteer-flyto');
+assert.ok(search);
+const searchPath='../../modules/unified-native-gazetteer.js';
+const searchBytes=read(resolve(out,searchPath));
+Object.assign(search,{path:searchPath,sha256:sha(searchBytes),bytes:searchBytes.length,source:'V9.201 native gazetteer derivative'});
+// Dynamic ES modules are pinned dependencies, not classic-script cartridges.
+for(const path of ['atlas/modules/unified-layer-catalogue.mjs','atlas/modules/unified-layer-search-ui.mjs','atlas/modules/unified-destination-contract.mjs']){
+ const b=read(resolve(root,path));
+ assert.ok(!manifest.runtime_dependency_pins.some(p=>p.path===path));
+ manifest.runtime_dependency_pins.push({path,sha256:sha(b),bytes:b.length});
+}
 // The standalone field curtain hijacks the native dashboard. In unified mode
 // retain the original GridAtlas dashboard and fullscreen layer bridge.
 assert.ok(manifest.cartridge_order.includes('satnav-field-layers'));
