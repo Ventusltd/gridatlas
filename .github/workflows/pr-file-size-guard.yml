@@ -66,7 +66,8 @@ jobs:
           node --test tools/secondary/regional-interface.test.mjs tools/satnav/guidance/convergence-2km.test.mjs
           node tools/satnav/build-unified-agent1-ci.mjs
           node tools/satnav/verify-unified-release.mjs 202612020056 b3fd4a69c282dfb18cfc3c7777a9b83e6f118131
-          python3 -m py_compile tools/satnav/unified-agent1-browser.py
+          node tools/proofs/202612020205-owner-test.proof.mjs
+          python3 -m py_compile tools/satnav/unified-agent1-browser.py tools/satnav/v9202-neon-dock-browser.py
           git diff --check
           git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
       - name: Install isolated browser harness
@@ -77,7 +78,7 @@ jobs:
       - name: Unified shell and GPS continuity
         env:
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
-          UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020056/
+          UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020205/
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/unified-agent1-server.log" 2>&1 &
           server_pid=$!
@@ -85,6 +86,7 @@ jobs:
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "$UNIFIED_TEST_URL"
           "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/unified-agent1-browser.py
           "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/unified-gps-movement-browser.py
+          "$RUNNER_TEMP/unified-agent1/bin/python" tools/satnav/v9202-neon-dock-browser.py
           git diff --exit-code -- atlas/current.json STATE.md atlas/releases/ atlas/v/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -93,9 +95,10 @@ jobs:
           path: |
             work/unified-agent1
             work/unified-gps-movement
+            work/v9202-neon-dock
             ${{ runner.temp }}/unified-agent1-server.log
-            atlas/v/202612020056/current.json
-            atlas/manifests/202612020056-composition.json
+            atlas/v/202612020205/current.json
+            atlas/manifests/202612020205-composition.json
           if-no-files-found: ignore
           retention-days: 14
 
