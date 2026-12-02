@@ -248,3 +248,45 @@ jobs:
             exit 1
           fi
           echo "the index already agrees with .gitattributes"
+
+  unified-shell-agent1:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'integration/unified-shell-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Validate unified cartridge syntax and compose immutable baseline
+        run: |
+          node --check atlas/modules/satnav-unified-waypoint-map-agent1.js
+          node tools/satnav/build-unified-agent1-ci.mjs
+          python3 -m py_compile tools/satnav/unified-agent1-browser.py
+          git diff --check
+      - name: Install browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.51.0
+          python3 -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Unified shell and GPS continuity
+        env:
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > /tmp/unified-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat /tmp/unified-server.log' EXIT
+          for i in {1..30}; do
+            curl -fsS http://127.0.0.1:8873/atlas/v/satnav-unified-agent1-ci/ > /dev/null && break
+            sleep 1
+          done
+          python3 tools/satnav/unified-agent1-browser.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: unified-agent1-${{ matrix.browser }}
+          path: work/unified-agent1
+          retention-days: 14
