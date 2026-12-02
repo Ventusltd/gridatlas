@@ -51,6 +51,9 @@ export function installUnifiedLayerSearch(doc = document) {
   const controls=make('div'); controls.className='unified-layer-search-line'; controls.append(selectedLabel,count);
   const pager=make('div'); pager.className='unified-layer-search-line'; pager.append(prev,next);
   ui.append(line,controls,pager);
+  // Search controls are not native menu commands. Keep the existing Grid
+  // panel open on Clear, filter, and pagination; native proxy clicks are untouched.
+  ui.addEventListener('click',event=>event.stopPropagation());
   const style=make('style'); style.textContent=`
     #unified-layer-search{padding:4px 0;color:inherit;font:inherit}
     #unified-layer-search .unified-layer-search-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
