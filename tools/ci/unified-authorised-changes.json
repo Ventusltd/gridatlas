@@ -76,6 +76,10 @@
     "atlas/manifests/202612020056-composition.json": {
       "status": "A",
       "purpose": "Canonical V9.201 composition ledger"
+    },
+    "tools/proofs/202612020056-unified-owner-test.proof.mjs": {
+      "status": "A",
+      "purpose": "Mandatory generation-specific proof of retained cartridges, runtime hashes, immutable router, production fallback and destination/catalogue regressions"
     }
   }
 }
