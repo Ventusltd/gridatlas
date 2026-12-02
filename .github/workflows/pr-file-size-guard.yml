@@ -28,7 +28,7 @@ jobs:
   g203-dock-browser:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
         run: |
           node --check atlas/modules/g203-compact-dock.js
           node --check atlas/modules/g203-vicinity-controls-rescue.js
-          python3 -m py_compile tools/satnav/g203-dock-browser.py
+          python3 -m py_compile tools/satnav/g203-dock-browser.py tools/satnav/g203-swarm-03-panel-continuity.py tools/satnav/g203-swarm-05-offline-browser.py
       - name: Install browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/g203"
@@ -55,22 +55,32 @@ jobs:
         run: |
           node tools/satnav/g203-verify-composition.mjs
           node tests/g203-03-gps-camera.test.mjs
-          node --test tools/satnav/g203-04-saved-plan.test.mjs tools/secondary/viewport-query.test.mjs
+          node --test tools/satnav/g203-04-saved-plan.test.mjs tools/secondary/viewport-query.test.mjs tools/secondary/g203-swarm-06-viewport-lifecycle.test.mjs
       - name: Compare V9.201 and V9.202 and exercise composed dock candidate
         env:
           G203_CANDIDATE_ROUTE: /atlas/v/202612020930/
           UNIFIED_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020930/
           WALK_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020930/
+          G203_TEST_URL: http://127.0.0.1:8873/atlas/v/202612020930/
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/g203-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612020205/
-          "$RUNNER_TEMP/g203/bin/python" tools/satnav/g203-dock-browser.py
-          "$RUNNER_TEMP/g203/bin/python" tools/satnav/g203-viewport-browser.py
-          "$RUNNER_TEMP/g203/bin/python" tools/satnav/unified-agent1-browser.py
-          "$RUNNER_TEMP/g203/bin/python" tools/satnav/convergence-browser.py
+          # Preserve the failure status while collecting every independent acceptance result.
+          rc=0
+          for script in g203-dock-browser.py g203-viewport-browser.py unified-agent1-browser.py convergence-browser.py g203-swarm-03-panel-continuity.py g203-swarm-05-offline-browser.py; do
+            echo "::group::$script"
+            if "$RUNNER_TEMP/g203/bin/python" "tools/satnav/$script"; then
+              echo "PASS $script"
+            else
+              echo "::error::FAIL $script"
+              rc=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$rc"
 
 
   g203-soak:

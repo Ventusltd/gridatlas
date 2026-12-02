@@ -592,8 +592,8 @@
       "slot": "replace-script",
       "replace_script": "ventus-corev8engine.js",
       "path": "./modules/g203-regional-native-viewport.js",
-      "sha256": "6727dbd4e811579f700e04e63a9f0aed6498aa020607fcc42f519d9a5ccfbb92",
-      "bytes": 456004,
+      "sha256": "7645828021ee561333c34c0ecaad2b46bd87029ca9101601714d7e520bb680b1",
+      "bytes": 456154,
       "source": "tools/secondary/regional-interface.mjs: buildRegional.engine",
       "immutable_shell_modified": false
     },
@@ -864,8 +864,8 @@
       "generation": "202612020930",
       "version": "v9.203",
       "path": "./modules/g203-compact-satnav-panel.js",
-      "sha256": "637d0b975d818661f7c8f2cda7c05b81032f233808abf591777e2c0fa2b0b614",
-      "bytes": 3203,
+      "sha256": "8936e7fd3d932736e61d819062b11958b90fe772c53bb868d3f0a795a07c3207",
+      "bytes": 3352,
       "immutable_shell_modified": false
     }
   ],
@@ -1017,7 +1017,11 @@
     "g203_03": "b8bb64dc56193a7e1ea38db8ac9d2ab7867a5f99",
     "g203_04": "5b600df770ed8e5ffde716e80de0aa2ce26f0b5a",
     "g203_05": "2f5529cc207b9bab691841ea499131c7e30ce299",
-    "g203_05_runtime": "f827669c5c9be0f4a5ed70c10f834f6b23162244"
+    "g203_05_runtime": "f827669c5c9be0f4a5ed70c10f834f6b23162244",
+    "g203_convergence_ukpn": "b7b29b7c251a3a082cde59b8fff4553efa233d69",
+    "g203_convergence_native_tests": "6b550a28303e80cce3357ebe5e83011dde779cd1",
+    "g203_convergence_panel_tests": "6cb71f6f4d1e75ea5a7a08610a576a0750122fab",
+    "g203_convergence_offline_tests": "8ae0b4847fb630759c9fa993b33a4ef98f72604d"
   },
   "planning_generation": "202612012117",
   "walking_generation": "202612012118",
