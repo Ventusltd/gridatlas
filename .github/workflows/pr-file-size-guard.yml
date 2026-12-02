@@ -51,8 +51,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/g203"
           "$RUNNER_TEMP/g203/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/g203/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
-      - name: Compare V9.201 and V9.202 and exercise isolated dock candidate
+      - name: Verify integrated candidate and agent regressions
+        run: |
+          node tools/satnav/g203-verify-composition.mjs
+          node tests/g203-03-gps-camera.test.mjs
+          node --test tools/satnav/g203-04-saved-plan.test.mjs tools/secondary/viewport-query.test.mjs
+      - name: Compare V9.201 and V9.202 and exercise composed dock candidate
         env:
+          G203_CANDIDATE_ROUTE: /atlas/v/202612020930/
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/g203-server.log" 2>&1 &

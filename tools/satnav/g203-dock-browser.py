@@ -28,12 +28,12 @@ def run(browser,name,w,h):
         for generation in ['202612020056','202612020205']:
             open_map(page,'/atlas/v/'+generation+'/')
             print(name,w,h,generation,'baseline',page.evaluate(GEOMETRY,SELECTORS),flush=True)
-        page.evaluate('selectors=>window.__g203Native=selectors.map(s=>document.querySelector(s))',SELECTORS)
-        page.add_script_tag(path=str(ROOT/'atlas/modules/g203-compact-dock.js'))
-        page.wait_for_function("""selectors=>{const a=selectors.map(s=>document.querySelector(s).getBoundingClientRect());
-        return a.every(r=>r.height>=44)&&Math.max(...a.map(r=>r.y))-Math.min(...a.map(r=>r.y))<=1}""",arg=SELECTORS)
-        assert row_ok(page.evaluate(GEOMETRY,SELECTORS),w,h)
-        assert page.evaluate('selectors=>selectors.every((s,i)=>document.querySelector(s)===window.__g203Native[i])',SELECTORS)
+        assert CANDIDATE, 'A composed candidate route is mandatory'
+        open_map(page,CANDIDATE)
+        page.wait_for_function("()=>document.documentElement.hasAttribute('data-g203-compact-dock')")
+        page.wait_for_function("""selectors=>{const a=selectors.map(s=>document.querySelector(s).getBoundingClientRect());return a.every(r=>r.height>=44)&&Math.max(...a.map(r=>r.y))-Math.min(...a.map(r=>r.y))<=1}""",arg=SELECTORS)
+        rects=page.evaluate(GEOMETRY,SELECTORS)
+        assert row_ok(rects,w,h), rects
         toggle=page.locator('#satnav-toggle')
         initial=toggle.get_attribute('aria-expanded')
         toggle.click()
@@ -41,14 +41,9 @@ def run(browser,name,w,h):
         toggle.click()
         assert toggle.get_attribute('aria-expanded')==initial
         assert page.locator('#gridatlas-mobile-tray>button').count()==5
-        print(name,w,h,'injected candidate: geometry, hit targets, node identity and native SatNav handler PASS',flush=True)
-        if CANDIDATE:
-            open_map(page,CANDIDATE)
-            page.wait_for_function("()=>document.documentElement.hasAttribute('data-g203-compact-dock')")
-            assert row_ok(page.evaluate(GEOMETRY,SELECTORS),w,h)
-            print(name,w,h,'composed candidate geometry PASS',flush=True)
-        else:
-            print(name,w,h,'composed candidate NOT RUN (G203_CANDIDATE_ROUTE absent)',flush=True)
+        assert page.locator('#g203-native-dock #satnav-toggle').count()==1
+        assert page.locator('#g203-native-dock #gridatlas-dash-toggle').count()==1
+        print(name,w,h,'composed candidate geometry, hit targets and native SatNav handler PASS',flush=True)
 if __name__=='__main__':
     with sync_playwright() as p:
         for name in os.getenv('LINE_TEST_BROWSERS','chromium,webkit').split(','):

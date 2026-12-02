@@ -631,7 +631,9 @@ void async function () {
   }
   function refresh() {
     const host = document.fullscreenElement || document.webkitFullscreenElement || document.body;
-    if (panel.parentElement !== host || toggle.parentElement !== host) host.append(toggle,panel,access);
+    const dockOwnsControls = Boolean(document.getElementById('g203-native-dock')?.isConnected);
+    if (panel.parentElement !== host || access.parentElement !== host) host.append(panel,access);
+    if (!dockOwnsControls && toggle.parentElement !== host) host.append(toggle);
     const mapBounds = window.__GRIDATLAS_V9_MAP__?.getContainer()?.getBoundingClientRect();
     const layers = document.getElementById('gridatlas-dash-toggle')?.getBoundingClientRect();
     const tray = document.getElementById('gridatlas-mobile-tray');
@@ -641,7 +643,7 @@ void async function () {
     const trayBottom = Math.max(12,innerHeight-mapBottom+8,layerAtBottom?innerHeight-layers.top+6:0);
     const put = (el,key,value) => {const v=Math.round(value)+'px';if(el.style.getPropertyValue(key)!==v)el.style.setProperty(key,v);};
     if (tray) {
-      if (tray.parentElement!==host) host.appendChild(tray);
+      if (!dockOwnsControls && tray.parentElement!==host) host.appendChild(tray);
       if (!tray.hasAttribute('data-satnav-dock')) tray.setAttribute('data-satnav-dock','');
       put(tray,'--satnav-dock-right',right);put(tray,'--satnav-tray-bottom',trayBottom);
     }
