@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {decodeShape,createRegionalProvider} from './valhalla-provider.mjs';
 import {createRecovery} from '../line/orient16-recovery-safe.mjs';
-const maths={distanceKm:(x,y,a,b)=>Math.hypot((x-a)*69,(y-b)*111),initialBearingDeg:()=>0};
+const maths={distanceKm:(x,y,a,b)=>Math.hypot((x-a)*69,(y-b)*111),initialBearingDeg:()=>0,distanceToSegmentKm:(x,y,a,b,c,d)=>{const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2)));return {t,foot:[a+t*(c-a),b+t*(d-b)],km:Math.hypot((x-a-t*(c-a))*69,(y-b-t*(d-b))*111)}}};
 const from=[-.12,51.5],target=[-.119,51.501],graphRevision='a'.repeat(64);
 function encode(points){let last=[0,0],s='';for(const [x,y] of points){const next=[Math.round(y*1e6),Math.round(x*1e6)];for(let i=0;i<2;i++){let d=next[i]-last[i],n=d<0?-2*d-1:2*d;while(n>=32){s+=String.fromCharCode((n%32+32)+63);n=Math.floor(n/32)}s+=String.fromCharCode(n+63)}last=next}return s}
 const shape=encode([from,target]);
 assert.deepEqual(decodeShape(shape),[from,target]);
-for(const bad of ['', '!', '~', '????', encode([[0,91],[1,92]])])assert.throws(()=>decodeShape(bad)==null||(()=>{if(bad==='????')throw Error('degenerate tested at provider')})());
+for(const bad of ['', '!', '~', encode([[0,91],[1,92]])])assert.throws(()=>decodeShape(bad));
 const response=(points=[from,target],hash=graphRevision,status=200)=>new Response(JSON.stringify({trip:{status:0,summary:{length:.15},legs:[{shape:encode(points),maneuvers:[{begin_shape_index:0,instruction:'Continue'}]}]}}),{status,headers:{'X-GridAtlas-Graph-Revision':hash}});
 let seen;
 const config={endpoint:'/satnav-routing/route',graphRevision,maths,origin:'https://test.invalid'};
