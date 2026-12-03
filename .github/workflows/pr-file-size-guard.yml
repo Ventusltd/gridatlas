@@ -44,8 +44,24 @@ jobs:
           git log -1 --format=%H
           node --check tools/vedic/regional-core.mjs
           node tools/vedic/regional-core.test.mjs
+          node --check tools/vedic/regional-io.mjs
+          node --check tools/vedic/road-topology.mjs
+          node tools/vedic/regional-stream.test.mjs
+          python3 -m py_compile tools/vedic/osm-pilot.py
           node tools/scope/loop.mjs lint
           node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+      - name: Bounded OSM source attempt (separate from synthetic acceptance)
+        continue-on-error: true
+        run: |
+          python3 tools/vedic/osm-pilot.py "$RUNNER_TEMP/vedic-osm"
+          node tools/vedic/regional-stream.test.mjs "$RUNNER_TEMP/vedic-osm/topology.json" | tee "$RUNNER_TEMP/vedic-osm/topology-test.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vedic-bounded-osm-evidence
+          path: ${{ runner.temp }}/vedic-osm/
+          retention-days: 14
+          if-no-files-found: ignore
 
 
   orient17-regional-pilot:
