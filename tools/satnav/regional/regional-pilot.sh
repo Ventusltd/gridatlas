@@ -36,7 +36,7 @@ PY
 cp "$ROOT/raw/$PBF" "$ROOT/engine/$PBF"
 docker pull --platform linux/amd64 "$IMAGE"
 docker run -d --name "$NAME" --platform linux/amd64 -p 127.0.0.1::8002 \
-  -v "$ROOT/engine:/custom_files" "$IMAGE" > "$ROOT/container.id"
+  -e server_threads=2 -e use_default_speeds_config=False -v "$ROOT/engine:/custom_files" "$IMAGE" > "$ROOT/container.id"
 PORT="$(docker port "$NAME" 8002/tcp | awk -F: 'NR==1 {print $NF}')"
 [[ "$PORT" =~ ^[0-9]+$ ]] || exit 5
 # Public landmark pair, no private survey positions.
