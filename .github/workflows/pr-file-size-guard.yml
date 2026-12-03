@@ -108,6 +108,45 @@ jobs:
           retention-days: 14
 
 
+  orient17a-browser:
+    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Verify numbered candidate and core contracts
+        run: |
+          node tools/proofs/202612032137-orient17a.proof.mjs
+          node tools/satnav/orientation/orient17a-navigation.test.mjs
+          node --check atlas/modules/202612032137-orient17a-camera.js
+          node --check atlas/modules/202612032137-orient17a-compass.js
+          node --check atlas/modules/202612032137-orient17a-walk.js
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout > "$RUNNER_TEMP/state"
+          diff -u STATE.md "$RUNNER_TEMP/state"
+          python3 -m venv "$RUNNER_TEMP/orient17a"
+          "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual composed map with boundary sensors (partial, WMM pending)
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17a.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612032137/
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-browser.py
+
   orient17-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
     runs-on: ubuntu-24.04
