@@ -26,6 +26,26 @@ concurrency:
 
 jobs:
 
+  orient15-recovery:
+    if: github.event.pull_request.head.ref == 'integration/orient-15-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact revision and recovery replay
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/satnav/line/orient15-recovery.test.mjs
+
   orient14-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-14-recovery'
     runs-on: ubuntu-24.04
