@@ -9,10 +9,18 @@ BASE=https://download.geofabrik.de/europe/united-kingdom/england/greater-london
 PBF=greater-london-261101.osm.pbf
 IMAGE=ghcr.io/valhalla/valhalla-scripted@sha256:8d455db95ac26b14f6cd1deddd2fdbee2be3fa7648b3fbb6eedc2874bfdf314a
 NAME=orient17-london-$$
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+trap 'rc=$?; docker logs "$NAME" > "$ROOT/engine.log" 2>&1 || true; docker rm -f "$NAME" >/dev/null 2>&1 || true; echo "$rc" > "$ROOT/exit-code.txt"' EXIT
 date -u +%FT%TZ > "$ROOT/started.utc"
-curl --fail --location --retry 2 --max-time 600 "$BASE/$PBF" -o "$ROOT/raw/$PBF"
-curl --fail --location --retry 2 --max-time 60 "$BASE/$PBF.md5" -o "$ROOT/raw/$PBF.md5"
+# An offline staged input is accepted only with a separately pinned SHA-256.
+# No fallback to a different extract or mutable latest URL.
+if [[ -n "${STAGED_PBF_DIR:-}" ]]; then
+  [[ "${EXPECTED_PBF_SHA256:-}" =~ ^[0-9a-f]{64}$ ]] || { echo "Staged input requires independently verified SHA-256" >&2; exit 4; }
+  cp "$STAGED_PBF_DIR/$PBF" "$STAGED_PBF_DIR/$PBF.md5" "$ROOT/raw/"
+else
+  for f in "$PBF.md5" "$PBF"; do
+    curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --retry 3 --retry-connrefused --retry-max-time 90 --max-time 600 "$BASE/$f" -o "$ROOT/raw/$f" 2>>"$ROOT/acquisition.txt" || { echo "Acquisition failed: $f" | tee -a "$ROOT/acquisition.txt" >&2; exit 7; }
+  done
+fi
 expected="$(awk 'NR==1 {print $1}' "$ROOT/raw/$PBF.md5")"
 [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]] || exit 3
 actual="$(md5sum "$ROOT/raw/$PBF" | cut -d' ' -f1)"
@@ -50,7 +58,7 @@ done
 docker logs "$NAME" > "$ROOT/engine.log" 2>&1 || true
 [[ "$ready" == 1 ]] || { echo "Engine not ready; inspect engine.log" >&2; exit 6; }
 for mode in pedestrian auto; do
-  payload="$(printf '{"locations":[{"lat":51.5074,"lon":-0.1278},{"lat":51.513,"lon":-0.117}],"costing":"%s","units":"kilometers","shape_format":"geojson"}' "$mode")"
+  payload="$(printf '{"locations":[{"lat":51.5074,"lon":-0.1278},{"lat":51.513,"lon":-0.117}],"costing":"%s","units":"kilometers"}' "$mode")"
   curl -fsS --max-time 30 -H 'Content-Type: application/json' --data "$payload" "$URL/route" > "$ROOT/$mode.json"
 done
 python3 - "$ROOT" <<'PY'
@@ -61,6 +69,11 @@ for mode in ("pedestrian","auto"):
     assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"], mode
 print("Two real-provider smoke responses validated; NOT route optimality or access acceptance.")
 PY
+# Hash all generated graph/config bytes separately from the staged source.
+(cd "$ROOT/engine" && find . -type f ! -name '*.osm.pbf' -print0 | sort -z | xargs -0 -r sha256sum) > "$ROOT/graph-files.txt"
+[[ -s "$ROOT/graph-files.txt" ]] || { echo "Graph hash inventory empty" >&2; exit 8; }
+sha256sum "$ROOT/graph-files.txt" > "$ROOT/graph-inventory-sha256.txt"
 du -sb "$ROOT/raw" "$ROOT/engine" > "$ROOT/storage-bytes.txt"
+python3 "$(dirname "$0")/regional-benchmark.py" "$URL" "$ROOT"
 docker stats --no-stream "$NAME" > "$ROOT/container-stats.txt"
 date -u +%FT%TZ > "$ROOT/finished.utc"
