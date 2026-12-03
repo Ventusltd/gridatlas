@@ -18,7 +18,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   # G203 exact-SHA runs retain predecessor soak diagnostics; other PRs keep normal cancellation.
@@ -57,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/vedic-osm"
-          gh api /repos/Ventusltd/gridatlas/actions/artifacts/15766571142/zip > "$RUNNER_TEMP/vedic-original.zip"
+          gh api "repos/Ventusltd/gridatlas/contents/tools/vedic/fixtures/oxford-20261203-original.zip?ref=ad9ac1bc7324373ecea98fb798bafdacb1685a65" --jq ".content" | base64 -d > "$RUNNER_TEMP/vedic-original.zip"
           echo "82577453f688e599a47d2451b57ddc44dff13a0cfda7decce8dad6159fe96450  $RUNNER_TEMP/vedic-original.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/vedic-original.zip" -d "$RUNNER_TEMP/vedic-osm"
           node tools/vedic/snapshot-routing.test.mjs "$RUNNER_TEMP/vedic-osm" | tee "$RUNNER_TEMP/vedic-osm/routing-e03.txt"
@@ -71,40 +70,6 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
-
-  vedic-original-evidence-archive:
-    # One-time, fixed-target archival only. No checkout and no PR-supplied code.
-    if: github.event.pull_request.number == 148 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'engineering/vedic-turn-01'
-    permissions:
-      actions: read
-      contents: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Preserve exact verified ZIP on non-production evidence branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          target='repos/Ventusltd/gridatlas/contents/tools/vedic/fixtures/oxford-20261203-original.zip'
-          evidence_ref='evidence/vedic-osm-20261203'
-          expected='82577453f688e599a47d2451b57ddc44dff13a0cfda7decce8dad6159fe96450'
-          if gh api "$target?ref=$evidence_ref" --jq '.content' > "$RUNNER_TEMP/vedic-existing.b64" 2>/dev/null; then
-            base64 -d "$RUNNER_TEMP/vedic-existing.b64" > "$RUNNER_TEMP/vedic-existing.zip"
-            echo "$expected  $RUNNER_TEMP/vedic-existing.zip" | sha256sum -c -
-            exit 0
-          fi
-          gh api /repos/Ventusltd/gridatlas/actions/artifacts/15766571142/zip > "$RUNNER_TEMP/vedic-archive.zip"
-          echo "$expected  $RUNNER_TEMP/vedic-archive.zip" | sha256sum -c -
-          python3 - "$RUNNER_TEMP/vedic-archive.zip" > "$RUNNER_TEMP/vedic-archive-request.json" <<'PY'
-          import base64,json,sys
-          from pathlib import Path
-          print(json.dumps(dict(message="Preserve original ODbL Oxford fixture (verified SHA-256)",branch="evidence/vedic-osm-20261203",content=base64.b64encode(Path(sys.argv[1]).read_bytes()).decode("ascii"))))
-          PY
-          gh api --method PUT "$target" --input "$RUNNER_TEMP/vedic-archive-request.json" --jq '.commit.sha'
-          gh api "$target?ref=$evidence_ref" --jq '.content' | base64 -d > "$RUNNER_TEMP/vedic-readback.zip"
-          echo "$expected  $RUNNER_TEMP/vedic-readback.zip" | sha256sum -c -
 
   orient17-regional-pilot:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
