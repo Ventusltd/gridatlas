@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {resolve} from 'node:path';
+const base='atlas/v/202612031346',old='atlas/v/202612031235',read=p=>readFileSync(p),j=JSON.parse(read(base+'/current.json')),prev=JSON.parse(read(old+'/current.json')),m=JSON.parse(read('atlas/manifests/202612031346-composition.json'));
+assert.equal(j.composition_version,'v9.208');assert.equal(j.generation,'202612031346');assert.deepEqual(j.cartridge_order,prev.cartridge_order);assert.deepEqual(read(base+'/index.html'),read(old+'/index.html'));
+for(const c of j.cartridges){const b=read(resolve(base,c.path));assert.equal(createHash('sha256').update(b).digest('hex'),c.sha256,c.id);assert.equal(b.length,c.bytes,c.id);const d=m.cartridges.find(x=>x.id===c.id);assert.equal(resolve(base,c.path),resolve('atlas',d.path));assert.equal(c.sha256,d.sha256);if(c.id!=='g203-compact-panel')assert.deepEqual(c,prev.cartridges.find(x=>x.id===c.id))}
+for(const c of j.runtime_dependency_pins){const b=read(c.path);assert.equal(createHash('sha256').update(b).digest('hex'),c.sha256,c.path);assert.equal(b.length,c.bytes,c.path)}
+console.log('ORIENT-16 composition integrity PASS');
