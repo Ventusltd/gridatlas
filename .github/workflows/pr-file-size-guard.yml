@@ -26,6 +26,31 @@ concurrency:
 
 jobs:
 
+  orient17-regional-pilot:
+    if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Syntax and pinned regional engine smoke
+        run: |
+          bash -n tools/satnav/regional/regional-pilot.sh
+          bash tools/satnav/regional/regional-pilot.sh "$RUNNER_TEMP/orient17"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: orient17-regional-evidence
+          path: |
+            ${{ runner.temp }}/orient17/*.json
+            ${{ runner.temp }}/orient17/*.txt
+            ${{ runner.temp }}/orient17/*.utc
+            ${{ runner.temp }}/orient17/engine.log
+          retention-days: 14
+
+
   orient15-recovery:
     if: github.event.pull_request.head.ref == 'integration/orient-15-recovery'
     runs-on: ubuntu-24.04
