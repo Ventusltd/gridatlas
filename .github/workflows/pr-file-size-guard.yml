@@ -26,6 +26,51 @@ concurrency:
 
 jobs:
 
+  vedic-regional-core:
+    if: github.event.pull_request.head.ref == 'engineering/vedic-turn-01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          filter: blob:none
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Reproduce VEDIC geometry and bounded ownership
+        run: |
+          git log -1 --format=%H
+          node --check tools/vedic/regional-core.mjs
+          node tools/vedic/regional-core.test.mjs
+          node --check tools/vedic/regional-io.mjs
+          node --check tools/vedic/road-topology.mjs
+          node tools/vedic/regional-stream.test.mjs
+          python3 -m py_compile tools/vedic/osm-pilot.py
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+      - name: Restore and independently verify original OSM evidence (no new acquisition)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/vedic-osm"
+          gh api "repos/Ventusltd/gridatlas/contents/tools/vedic/fixtures/oxford-20261203-original.zip?ref=ad9ac1bc7324373ecea98fb798bafdacb1685a65" --jq ".content" | base64 -d > "$RUNNER_TEMP/vedic-original.zip"
+          echo "82577453f688e599a47d2451b57ddc44dff13a0cfda7decce8dad6159fe96450  $RUNNER_TEMP/vedic-original.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/vedic-original.zip" -d "$RUNNER_TEMP/vedic-osm"
+          node tools/vedic/snapshot-routing.test.mjs "$RUNNER_TEMP/vedic-osm" | tee "$RUNNER_TEMP/vedic-osm/routing-e03.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vedic-verified-osm-e03
+          path: |
+            ${{ runner.temp }}/vedic-original.zip
+            ${{ runner.temp }}/vedic-osm/
+          retention-days: 90
+          if-no-files-found: ignore
+
+
   orient17-regional-pilot:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
     runs-on: ubuntu-24.04
