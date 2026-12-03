@@ -110,6 +110,8 @@ jobs:
           node tools/scope/loop.mjs lint
           node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
           node tools/proofs/202612031130-orient16.proof.mjs
+          node tools/proofs/202612031235-orient16-recovery.proof.mjs
+          node tools/satnav/line/orient16-recovery-safe.test.mjs
           node tools/satnav/line/orient15-recovery.test.mjs
           node tools/satnav/line/orient16-recovery.test.mjs
       - name: Install existing browser harness
@@ -126,6 +128,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612031130/
           "$RUNNER_TEMP/orient16/bin/python" tools/satnav/orient16-browser.py
+          "$RUNNER_TEMP/orient16/bin/python" tools/satnav/orient16-recovery-browser.py
 
 
   g203-dock-browser:
