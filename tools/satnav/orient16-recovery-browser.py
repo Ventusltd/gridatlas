@@ -1,5 +1,6 @@
 """ORIENT-14: real numbered GridAtlas composition; only the GPS boundary is simulated."""
 import os
+import json
 from pathlib import Path
 from runpy import run_path
 from playwright.sync_api import expect, sync_playwright
@@ -11,7 +12,7 @@ site='http://127.0.0.1:8873/atlas/v/202612031235/'
 with sync_playwright() as p:
     engine=os.environ['ORIENT_BROWSER']
     browser=getattr(p,engine).launch()
-    for width,height,mobile in [(390,844,True),(844,390,True),(1280,800,False)]:
+    for width,height,mobile in [(390,844,True),(844,390,True),(1280,800,False),(1366,768,False)]:
       with browser.new_context(viewport={'width':width,'height':height},is_mobile=mobile,has_touch=True) as ctx:
         ctx.add_init_script(gps)
         page=ctx.new_page()
@@ -92,6 +93,77 @@ with sync_playwright() as p:
         mode.select_option('direct')
         start.tap()
         assert page.evaluate('window.__lineGpsTest.records.starts')==[1]
+        # Real pointer and keyboard acceptance, not synthetic MapLibre events.
+        api="document.querySelector('#satnav-compact').satnavSurvey"
+        map_js="window.__GRIDATLAS_V9_MAP__"
+        layer_state="""() => [...document.querySelectorAll('#scada-ui-container input[data-layer-id]')].map(x=>[x.dataset.layerId,x.checked]).sort()"""
+        saved_layers=page.evaluate(layer_state)
+        toggle=page.locator('#satnav-toggle')
+        toggle.focus()
+        toggle.press('Enter')
+        expect(panel).to_be_hidden()
+        expect(toggle).to_have_attribute('aria-expanded','false')
+        assert page.evaluate(endpoint)==initial
+        layers=page.locator('#gridatlas-dash-toggle')
+        dash_state="""()=>({full:!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('fs-active')||document.getElementById('map-container')?.classList.contains('is-fullscreen')),curtain:document.getElementById('fs-curtain')?.classList.contains('curtain-open'),collapsed:window.__GRIDATLAS_DASH__?.collapsed})"""
+        before=page.evaluate(dash_state)
+        state_key='curtain' if before['full'] else 'collapsed'
+        assert isinstance(before[state_key],bool),before
+        layers.click()
+        page.wait_for_function("(arg)=>("+dash_state+")()[arg.key]!==arg.value",arg={'key':state_key,'value':before[state_key]})
+        layers.click()
+        page.wait_for_function("(arg)=>("+dash_state+")()[arg.key]===arg.value",arg={'key':state_key,'value':before[state_key]})
+        assert page.evaluate(layer_state)==saved_layers
+        # Reopen by keyboard; location is the existing sole camera controller.
+        toggle.focus()
+        toggle.press('Enter')
+        expect(panel).to_be_visible()
+        expect(toggle).to_have_attribute('aria-expanded','true')
+        location=page.locator('#satnav-location')
+        location.click()
+        page.wait_for_timeout(30)
+        page.evaluate("window.__lineGpsTest.emit([-0.4,51.553],4)")
+        page.wait_for_function("()=>"+api+".isFollowing()")
+        zoom=page.evaluate(map_js+".getZoom()")
+        toggle.click()
+        expect(panel).to_be_hidden()
+        # Choose a completely exposed horizontal segment of the map canvas.
+        segment=page.wait_for_function("""()=>{const m=window.__GRIDATLAS_V9_MAP__;if(m.isMoving())return null;const c=m.getCanvas(),r=c.getBoundingClientRect();
+          for(const fy of [.72,.62,.52,.42])for(const fx of [.24,.44,.64]){
+            const x=Math.round(r.left+r.width*fx),y=Math.round(r.top+r.height*fy);
+            if([0,15,30,45,60].every(d=>document.elementFromPoint(x+d,y)===c))return {x,y};}
+          return null;}""",timeout=15000).json_value()
+        page.mouse.move(segment['x'],segment['y'])
+        page.mouse.down()
+        page.mouse.move(segment['x']+60,segment['y'],steps=12)
+        page.mouse.up()
+        page.wait_for_function("()=>!"+api+".isFollowing() && !"+map_js+".isMoving()",timeout=15000)
+        paused=page.evaluate(map_js+".getCenter().toArray()")
+        page.wait_for_timeout(30)
+        page.evaluate("window.__lineGpsTest.emit([-0.4,51.554],4)")
+        assert surface_distance(paused,page.evaluate(map_js+".getCenter().toArray()"))<2
+        assert abs(page.evaluate(map_js+".getZoom()")-zoom)<0.01
+        toggle.click()
+        expect(location).to_contain_text('Resume follow')
+        location.click()
+        page.wait_for_function("()=>"+api+".isFollowing()")
+        page.wait_for_timeout(30)
+        page.evaluate("window.__lineGpsTest.emit([-0.4,51.555],4)")
+        page.wait_for_function("()=>Math.abs("+map_js+".getCenter().lat-51.555)<0.00001")
+        assert abs(page.evaluate(map_js+".getZoom()")-zoom)<0.01
+        assert page.evaluate(endpoint)==initial
+        assert page.evaluate(layer_state)==saved_layers
+        assert page.evaluate('window.__lineGpsTest.records.starts')==[1]
+        # Measure actual unobstructed hit area, not only canvas CSS dimensions.
+        toggle.click()
+        expect(panel).to_be_hidden()
+        usable=page.evaluate("""()=>{const c=window.__GRIDATLAS_V9_MAP__.getCanvas();let hit=0,total=0;
+          for(let y=10;y<innerHeight;y+=20)for(let x=10;x<innerWidth;x+=20){total++;if(document.elementFromPoint(x,y)===c)hit++;}
+          return {hit,total,ratio:hit/total};}""")
+        print('ORIENT16_INTERACTION',json.dumps({'engine':engine,'width':width,'height':height,'map_hit_area':usable,'zoom':zoom,'destination_preserved':True,'follow_resumed':True}),flush=True)
+        assert usable['ratio']>0.5,usable
+        toggle.click()
+        expect(panel).to_be_visible()
         page.locator('#satnav-walk-stop').tap()
         assert page.evaluate('window.__lineGpsTest.records')=={'starts':[1],'stops':[1]}
         assert page.evaluate(endpoint)==initial
