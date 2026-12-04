@@ -870,8 +870,8 @@
       "generation": "202612041613",
       "version": "v9.223",
       "path": "./modules/202612041613-orient16-responsive-panel.js",
-      "sha256": "44546ca6141595a74791dd33364053e231c38bb4be8f7a5868addf94d7757e24",
-      "bytes": 5167,
+      "sha256": "cead29361914511d8b8bd5aab0e634599bc758c3a21c8abbf0ceaf7676fb02a7",
+      "bytes": 5701,
       "immutable_shell_modified": false,
       "source": "202612031346 responsive panel; search results stack above the panel while shown"
     }

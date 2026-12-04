@@ -4,8 +4,6 @@ void function () {
   const style = document.createElement('style');
   style.id = 'g203-satnav-panel-style';
   style.textContent = `
-    /* V9.223: while search results are shown they stack above the SatNav panel so they can be tapped on a phone. */
-    html .search-bar-wrapper:has(#search-results[style*="display: block"]) { z-index: 10040 !important; }
     html #satnav-compact {
       --g203-panel-width: min(208px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
       --g203-panel-top: max(8px, env(safe-area-inset-top, 0px), var(--gridatlas-menu-bar-clear, 8px), var(--satnav-measured-menu-bottom, 8px));
@@ -89,4 +87,16 @@ void function () {
     }
   `;
   document.head.append(style);
+  // V9.223: while address-search results are shown, lift the search bar above the SatNav panel so they can be tapped on a phone.
+  // Engine-independent (no :has()): mirror the results element's inline display; bounded retry until the shell control exists.
+  let attempts = 0;
+  const liftSearch = () => {
+    const results = document.getElementById('search-results');
+    const wrapper = results?.closest('.search-bar-wrapper');
+    if (!results || !wrapper) { if (++attempts <= 40) setTimeout(liftSearch, 250); return; }
+    const sync = () => { wrapper.style.zIndex = results.style.display === 'block' ? '10040' : ''; };
+    new MutationObserver(sync).observe(results, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  };
+  liftSearch();
 }();
