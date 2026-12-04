@@ -108,6 +108,85 @@ jobs:
           retention-days: 14
 
 
+
+  kuiper30-t02-webkit-differential:
+    # Additional evidence only. The original orient17a-browser gate remains unchanged.
+    if: github.event.pull_request.head.ref == 'engineering/kuiper30-t02'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        playwright: ['1.63.0', '1.62.0']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact head and install independent WebKit revision
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          PW_VERSION: ${{ matrix.playwright }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          uname -a
+          cat /etc/os-release
+          python3 -m venv "$RUNNER_TEMP/t02-differential"
+          PY="$RUNNER_TEMP/t02-differential/bin/python"
+          "$PY" -m pip install --require-virtualenv "playwright==$PW_VERSION"
+          "$PY" -m playwright install --with-deps webkit
+          "$PY" -m playwright --version
+          command -v xvfb-run
+      - name: Strict headed and headless WebKit offline differential
+        env:
+          PW_VERSION: ${{ matrix.playwright }}
+          DEBUG: pw:browser
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/t02-evidence"
+          xvfb-run -a "$RUNNER_TEMP/t02-differential/bin/python" -u - <<'PY' 2>&1 | tee "$RUNNER_TEMP/t02-evidence/differential.log"
+          import importlib.util
+          import json
+          import os
+          import traceback
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          path = Path("tools/satnav/kuiper30/offline-minimal-browser.py").resolve()
+          spec = importlib.util.spec_from_file_location("offline_fixture", path)
+          fixture = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(fixture)
+          records = []
+          with sync_playwright() as pw:
+              for headless in (True, False):
+                  browser = pw.webkit.launch(headless=headless)
+                  try:
+                      for label, worker in (("cache-only", fixture.CACHE_ONLY), ("actual-worker", fixture.ACTUAL)):
+                          for outage in ("real", "emulated"):
+                              record = {"playwright": os.environ["PW_VERSION"], "webkit": browser.version,
+                                        "headless": headless, "worker": label, "outage": outage}
+                              try:
+                                  record.update(fixture.experiment(browser, worker, outage))
+                              except Exception as exc:
+                                  record.update(result="exception", error=str(exc), traceback=traceback.format_exc())
+                              records.append(record)
+                              print("T02_STRICT", json.dumps(record), flush=True)
+                  finally:
+                      browser.close()
+          output = Path(os.environ["RUNNER_TEMP"]) / "t02-evidence" / "results.json"
+          output.write_text(json.dumps(records, indent=2))
+          assert len(records) == 8, records
+          assert all(r["result"] == "pass" for r in records), "One or more offline experiments failed; see evidence."
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: kuiper30-t02-webkit-${{ matrix.playwright }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/t02-evidence/
+          retention-days: 14
+          if-no-files-found: warn
+
+
   orient17a-browser:
     if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc' || startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')))
     runs-on: ubuntu-24.04
