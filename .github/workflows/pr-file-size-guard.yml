@@ -109,7 +109,7 @@ jobs:
 
 
   orient17a-browser:
-    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219')
+    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -158,19 +158,25 @@ jobs:
           "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: CIA-001 exact composition and GPS callback regression
-        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219')
+        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability')
         run: |
           node tools/proofs/202612040409-cia001.proof.mjs
           node tools/proofs/202612041045-cia001.proof.mjs
           node tools/proofs/202612041046-r03.proof.mjs
           node tools/satnav/walk/kuiper-r03-direct.test.mjs
           node --check atlas/modules/202612041046-kuiper-r03-walk.js
+          node tools/proofs/202612041230-v9221.proof.mjs
+          node tools/satnav/orientation/orient17a-v9221-time-contract.test.mjs
+          node tools/satnav/walk/kuiper-v9221-wallstep.test.mjs
+          node tools/satnav/walk/kuiper-v9221-direct.test.mjs
+          node tools/satnav/kuiper-v9221-r02-callback.test.mjs
+          for f in 202612041230-orient17a-compass.js 202612041230-kuiper-r02-camera.js 202612041230-kuiper-r03-walk.js; do node --check "atlas/modules/$f"; done
           node tools/satnav/orientation/orient17a-v9219-event-clock.test.mjs
           node --check atlas/modules/202612041045-orient17a-compass.js
           node tools/satnav/kuiper-r02-gps-callback.test.mjs
           node --check atlas/modules/20261204-kuiper-r07-dock-lifecycle.js
       - name: CIA-001 isolated native dock regression
-        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219')
+        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability')
         env:
           KUIPER_BROWSER: ${{ matrix.browser }}
         run: |
@@ -182,14 +188,21 @@ jobs:
       - name: Actual V9.216 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
-          ORIENT_GENERATION: ${{ (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219') && '202612041046' || '202612040240' }}
+          ORIENT_GENERATION: ${{ (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability') && '202612041230' || ((github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability') && '202612041046' || '202612040240') }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17a.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040045/
-          if [ "$ORIENT_GENERATION" = '202612041046' ]; then "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orientation/orient17a-v9219-clock-browser.py; fi
+          if [ "$ORIENT_GENERATION" = '202612041046' ] || [ "$ORIENT_GENERATION" = '202612041230' ]; then "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orientation/orient17a-v9219-clock-browser.py; fi
           "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9216-browser.py
+          if [ "$ORIENT_GENERATION" = '202612041230' ]; then
+            "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-layer-failure-browser.py
+            # Reproduce the wall-clock-step freeze on inherited V9.220, then require V9.221 to pass every scenario.
+            KUIPER_EXPECT_DEFECT=1 ORIENT_GENERATION=202612041046 "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-arrow-browser.py
+            "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-arrow-browser.py
+            "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-arrival-browser.py
+          fi
 
   orient17-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
@@ -389,7 +402,7 @@ jobs:
 
 
   kuiper-r05-stability:
-    if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219')
+    if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival')
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -411,6 +424,7 @@ jobs:
           node tools/proofs/202612041046-r03.proof.mjs
           node tools/satnav/walk/kuiper-r03-direct.test.mjs
           node --check atlas/modules/202612041046-kuiper-r03-walk.js
+          node tools/proofs/202612041230-v9221.proof.mjs
           node tools/secondary/kuiper-r05-viewport-churn.test.mjs
           python3 -m py_compile tools/satnav/kuiper-r05-v9217-soak.py
       - name: Install existing pinned browser harness
@@ -418,17 +432,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/r05"
           "$RUNNER_TEMP/r05/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/r05/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
-      - name: V9.220 thirty-minute matched mixed-use soak
+      - name: Candidate thirty-minute matched mixed-use soak (V9.221 on its branch)
         env:
           G203_BROWSER: ${{ matrix.browser }}
           G203_UKPN: ${{ matrix.ukpn }}
           R05_DURATION_SECONDS: '1800'
-          R05_GENERATION: '202612041046'
+          R05_GENERATION: ${{ (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival') && '202612041230' || '202612041046' }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/r05-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612041046/
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/$R05_GENERATION/
           "$RUNNER_TEMP/r05/bin/python" tools/satnav/kuiper-r05-v9217-soak.py
 
   g203-soak:
