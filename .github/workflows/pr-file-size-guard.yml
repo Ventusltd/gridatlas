@@ -129,6 +129,9 @@ jobs:
           node tools/proofs/202612032137-orient17a.proof.mjs
           node tools/proofs/202612040045-orient17a.proof.mjs
           node tools/proofs/202612040055-orient17a.proof.mjs
+          node tools/proofs/202612040110-orient17b.proof.mjs
+          node --check atlas/modules/202612040110-orient17b-walk.js
+          node --check tools/satnav/regional/vedic-snapshot-provider.mjs
           node --test tools/satnav/orientation/orient17a-v9212.test.mjs
           node --check atlas/modules/202612040055-orient17a-camera.js
           node --check atlas/modules/202612040055-orient17a-compass.js
@@ -148,7 +151,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/orient17a"
           "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
-      - name: Actual V9.211 composed map with boundary sensors
+      - name: Verified original snapshot provider integration
+        run: |
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/vedic-topology.json" 'https://raw.githubusercontent.com/Ventusltd/neural-link-between-agents/62b7eac15510397c2f1e4f79da3981fe82de68a9/SESSIONS/2026-12-02-SATNAV-ORIENT-20/FIXTURES/vedic-e02-osm-oxford/contents/topology.json'
+          node tools/satnav/regional/vedic-snapshot-provider.test.mjs "$RUNNER_TEMP/vedic-topology.json"
+      - name: Actual V9.212 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
         run: |
