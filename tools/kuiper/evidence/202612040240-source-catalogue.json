@@ -1,6 +1,7 @@
 {
   "schema": "kuiper-source-catalogue-v1",
   "source_commit": "65e795c606e60a9811b6a079354c15e8199f05fc",
+  "tree_sha": "c0fdc62f4734a943e09eaf76bfe58300cb12f169",
   "generation": "202612040240",
   "version": "v9.217",
   "manifest_path": "atlas/manifests/202612040240-composition.json",
@@ -34,7 +35,7 @@
     "dependencies": 53
   },
   "limitations": [
-    "Declared dependency edges are not a parsed import graph.",
+    "Declared dependency edges are not a parsed import graph. The caller must resolve expectedTreeSha from the immutable commit object.",
     "SHA-256 declarations are recorded, not recomputed from Git blob bytes.",
     "Catalogue roles do not establish execution or acceptance."
   ],
