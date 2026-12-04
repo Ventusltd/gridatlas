@@ -198,6 +198,7 @@ with sync_playwright() as p:
             expect(arrow).to_be_visible()
             initial=page.evaluate("""()=>{const p=document.querySelector('#satnav-compact');
                 return {fix:p.satnavSurvey.getFix(),target:structuredClone(p.satnavOrientationTarget),
+                    endpoints:structuredClone(p.satnavSurvey.getEndpoints()),pins:structuredClone(p.satnavSurvey.getPins()),
                     starts:[...window.__lineGpsTest.records.starts]};}""")
             assert initial['target']==target and initial['fix'] is not None,initial
             expiry=initial['fix']['timestampMs']+10000
@@ -211,8 +212,12 @@ with sync_playwright() as p:
             expect(card).to_contain_text('GPS uncertain')
             expired=page.evaluate("""()=>{const p=document.querySelector('#satnav-compact');
                 return {fix:p.satnavSurvey.getFix(),target:structuredClone(p.satnavOrientationTarget),
+                    endpoints:structuredClone(p.satnavSurvey.getEndpoints()),pins:structuredClone(p.satnavSurvey.getPins()),
                     starts:[...window.__lineGpsTest.records.starts]};}""")
-            assert expired['target']==initial['target'],expired
+            assert expired['fix'] is None and expired['target'] is None,expired
+            # Orientation target is transient guidance, not the stored selected destination.
+            assert expired['endpoints']==initial['endpoints'] and expired['pins']==initial['pins'],expired
+            assert initial['endpoints'][1]==target,initial
             assert expired['starts']==initial['starts']==[1],expired
             page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
             page.wait_for_timeout(40)
@@ -220,6 +225,8 @@ with sync_playwright() as p:
             expect(arrow).to_be_visible()
             assert page.evaluate("()=>document.querySelector('#satnav-compact').satnavOrientationTarget")==target
             assert page.evaluate("window.__lineGpsTest.records.starts")==[1]
+            assert page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()")==initial['endpoints']
+            assert page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getPins()")==initial['pins']
             print('KUIPER-R09 GPS expiry and recovery checkpoint PASS',initial,expired,flush=True)
             page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
             page.evaluate("p=>window.__lineGpsTest.emit(p,75)",start)
