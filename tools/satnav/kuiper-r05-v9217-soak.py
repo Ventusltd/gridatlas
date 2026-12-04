@@ -8,7 +8,8 @@ root=Path(__file__).resolve().parent
 ready=run_path(str(root/'convergence-browser.py'))['READY']
 gps=run_path(str(root/'compact-browser.py'))['GPS_SPY']
 name=os.environ['G203_BROWSER'];enabled=os.environ['G203_UKPN']=='on'
-site='http://127.0.0.1:8873/atlas/v/202612040409/'
+generation=os.environ.get('R05_GENERATION','202612040409')
+site=f'http://127.0.0.1:8873/atlas/v/{generation}/'
 # A short smoke run cannot be reported as a prolonged stability pass.
 duration=int(os.environ.get('R05_DURATION_SECONDS','1800'))
 assert 30<=duration<=7200, '30–7200 seconds required'
@@ -36,7 +37,7 @@ with sync_playwright() as p:
         page.wait_for_function("()=>window.__GRIDATLAS_UKPN_DATA__.viewportQueries>0",timeout=120000)
     page.evaluate("""()=>{window.__r05Map=window.__GRIDATLAS_V9_MAP__;window.__r05Plan=JSON.stringify(document.querySelector('#satnav-compact').satnavSurvey.getEndpoints());}""")
     start=time.monotonic();cycle=0;max_heap=0;baseline_nav=len(nav)
-    assert baseline_nav>=1 and page.url.endswith('/atlas/v/202612040409/'),nav
+    assert baseline_nav>=1 and page.url.endswith(f'/atlas/v/{generation}/'),nav
     # Counts are observational: renderer resources may legitimately load lazily.
     # Do not assert a fixed heap ceiling without calibrated device evidence.
     max_sources=0;max_layers=0;max_canvases=0
@@ -66,5 +67,5 @@ with sync_playwright() as p:
     assert page.evaluate("()=>window.__g203Soak.losses===0 && window.__GRIDATLAS_V9_MAP__===window.__r05Map && document.querySelector('#satnav-compact').satnavSurvey.isTracking() && JSON.stringify(document.querySelector('#satnav-compact').satnavSurvey.getEndpoints())===window.__r05Plan")
     assert page.evaluate('window.__lineGpsTest.records')=={'starts':[1],'stops':[]}
     assert time.monotonic()-start>=duration
-    print(json.dumps({'elapsed':time.monotonic()-start,'cycles':cycle,'max_page_js_heap_bytes':max_heap or None,'crashes':crashes,'pageerrors':errors,'ukpn':enabled,'browser':name,'test_mode':mode,'generation':'202612040409','max_sources':max_sources,'max_layers':max_layers,'max_map_canvases':max_canvases}),flush=True)
+    print(json.dumps({'elapsed':time.monotonic()-start,'cycles':cycle,'max_page_js_heap_bytes':max_heap or None,'crashes':crashes,'pageerrors':errors,'ukpn':enabled,'browser':name,'test_mode':mode,'generation':generation,'max_sources':max_sources,'max_layers':max_layers,'max_map_canvases':max_canvases}),flush=True)
     ctx.close();browser.close()

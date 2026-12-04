@@ -161,6 +161,9 @@ jobs:
         if: github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218'
         run: |
           node tools/proofs/202612040409-cia001.proof.mjs
+          node tools/proofs/202612041045-cia001.proof.mjs
+          node tools/satnav/orientation/orient17a-v9219-event-clock.test.mjs
+          node --check atlas/modules/202612041045-orient17a-compass.js
           node tools/satnav/kuiper-r02-gps-callback.test.mjs
           node --check atlas/modules/20261204-kuiper-r07-dock-lifecycle.js
       - name: CIA-001 isolated native dock regression
@@ -176,12 +179,13 @@ jobs:
       - name: Actual V9.216 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
-          ORIENT_GENERATION: ${{ github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' && '202612040409' || '202612040240' }}
+          ORIENT_GENERATION: ${{ github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' && '202612041045' || '202612040240' }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17a.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040045/
+          if [ "$ORIENT_GENERATION" = '202612041045' ]; then "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orientation/orient17a-v9219-clock-browser.py; fi
           "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9216-browser.py
 
   orient17-browser:
@@ -400,7 +404,7 @@ jobs:
           node-version: '24'
       - name: Exact candidate and lifecycle stress
         run: |
-          node tools/proofs/202612040409-cia001.proof.mjs
+          node tools/proofs/202612041045-cia001.proof.mjs
           node tools/secondary/kuiper-r05-viewport-churn.test.mjs
           python3 -m py_compile tools/satnav/kuiper-r05-v9217-soak.py
       - name: Install existing pinned browser harness
@@ -408,16 +412,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/r05"
           "$RUNNER_TEMP/r05/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/r05/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
-      - name: V9.218 thirty-minute matched mixed-use soak
+      - name: V9.219 thirty-minute matched mixed-use soak
         env:
           G203_BROWSER: ${{ matrix.browser }}
           G203_UKPN: ${{ matrix.ukpn }}
           R05_DURATION_SECONDS: '1800'
+          R05_GENERATION: '202612041045'
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/r05-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040409/
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612041045/
           "$RUNNER_TEMP/r05/bin/python" tools/satnav/kuiper-r05-v9217-soak.py
 
   g203-soak:
