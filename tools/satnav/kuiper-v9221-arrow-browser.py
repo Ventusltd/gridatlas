@@ -71,6 +71,16 @@ def run_context(browser, width, height):
                 heading(h)
                 page.wait_for_timeout(gap)
 
+        def until_visible(h, limit=20):
+            # A large heading change is withheld (persistence + accuracy inflation) by design;
+            # feed fresh samples, bounded, until confidence returns.
+            for i in range(limit):
+                heading(h)
+                page.wait_for_timeout(110)
+                if not page.evaluate("()=>document.querySelector('#orient17a-arrow').hasAttribute('hidden')"):
+                    return i
+            return None
+
         def check(name, cond, detail=None):
             log['checks'].append(name)
             assert cond, (log['viewport'], name, detail)
@@ -131,7 +141,9 @@ def run_context(browser, width, height):
         check('reversal points behind', abs(norm(r + 180)) < 20, r)
 
         # 3. A stale (out-of-order) sample must never overwrite a newer reading.
-        fix(); settle(0, 4)
+        fix()
+        check('confidence returns after reversing back to north', until_visible(0) is not None)
+        settle(0, 3)
         before = page.evaluate(ROT)
         heading(90, age=500)
         page.wait_for_timeout(50)
