@@ -163,10 +163,13 @@ def run_context(browser, width, height):
         fix(); settle(0, 3)
         base = page.evaluate(ROT)
         stall = page.evaluate("""async()=>{const m=document.querySelector('#satnav-compact').satnavSurvey.getMap();
-          const t0=performance.now();m.jumpTo({bearing:120});
+          const s=document.querySelector('#satnav-compact').satnavSurvey,probe=()=>({now:Date.now(),mono:performance.now(),fix:s.getFix()?.timestampMs??null,tracking:s.isTracking()});
+          const t0=performance.now(),before=probe();m.jumpTo({bearing:120});const sync=probe();
+          await new Promise(r=>setTimeout(r,100));const later=probe();
           await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};m.once('idle',fin);setTimeout(fin,20000);});
-          return performance.now()-t0;}""")
-        log['map_rotation_settle_ms'] = round(stall)
+          return {settle:performance.now()-t0,before,sync,later,idle:probe()};}""")
+        # Diagnostic only (open finding: the fix was observed null shortly after rotation in run 47333651449).
+        log['map_rotation'] = stall
         # A rotated software-GL re-render can outlast the 3 s / 10 s validity windows in CI;
         # that legitimately expires the inputs. Require the same arrow from FRESH inputs on the rotated map.
         fix(); settle(0, 3)
