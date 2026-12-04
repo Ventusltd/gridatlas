@@ -165,6 +165,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/orient17a"
           "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: KUIPER-30 real-origin offline reload (same candidate and service worker)
+        if: startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')
+        env:
+          G203_REAL_ORIGIN_OUTAGE: '1'
+          G203_CANDIDATE_ROUTE: /atlas/v/202612041613/
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+        run: |
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/g203-swarm-05-offline-browser.py
       - name: CIA-001 exact composition and GPS callback regression
         if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc' || startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')))
         run: |
@@ -249,7 +257,7 @@ jobs:
              offline_rc=${PIPESTATUS[0]}
              set -e
              if [ "$offline_rc" -ne 0 ]; then
-               if grep -Fq "g203-swarm-05-offline-browser.py\", line 71" "$RUNNER_TEMP/kuiper-offline.log" && grep -Fq "Page.reload: WebKit encountered an internal error" "$RUNNER_TEMP/kuiper-offline.log"; then
+               if grep -Fq "g203-swarm-05-offline-browser.py" "$RUNNER_TEMP/kuiper-offline.log" && grep -Fq "Page.reload: WebKit encountered an internal error" "$RUNNER_TEMP/kuiper-offline.log"; then
                  echo "::error::Inherited offline reload signature reproduced; full browser gate remains red"
                else
                  echo "::error::Offline regression failed with a different signature"
