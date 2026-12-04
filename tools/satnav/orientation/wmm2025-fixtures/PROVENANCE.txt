@@ -1,0 +1,38 @@
+WMM2025 fixtures for tools/satnav/orientation/wmm2025.mjs
+
+WMM2025.COF
+  Model: WMM-2025, epoch 2025.0, release header date 11/13/2024, 90 coefficient rows (n,m <= 12).
+  SHA-256: dfa8597825af4e0b87ff4198a5b4fb661b3c49f4cd090cd0164e0259b075582f
+  Producer: NOAA NCEI and British Geological Survey, for NGA (US) and DGC (UK).
+  Canonical source: https://www.ncei.noaa.gov/products/world-magnetic-model (WMM2025 Coefficient File).
+  Copy taken from the MIT-licensed pygeomag repository (https://github.com/boxpet/pygeomag,
+  commit 2b8ac57f08bc100ee1f103dbca4e1a8de65ff5e8, pygeomag/wmm/WMM_2025.COF), because the
+  NCEI host is not reachable from the build environment. Independently cross-checked value by
+  value (90 rows x 4 values, zero mismatches) against the Apache-2.0 geomagnetism 0.2.0 npm
+  package (data/wmm-2025.json). Owner or reviewer can confirm against NCEI with sha256sum.
+
+WMM2025_TEST_VALUES.txt
+  Official WMM2025 test values, 100 points, 2025.0 to 2029.5, full precision, 18 fields.
+  SHA-256: e6975b093dddeb6153e0b23cc418425c438167e7c5b1dd795da379cb654f5819
+  Canonical source: NCEI "WMM2025 Test Values" text file on the page above.
+  Copy taken from pygeomag test/test_values/WMM2025_TEST_VALUES.txt at the commit above.
+  The 12 summary rows of https://www.ncei.noaa.gov/sites/default/files/2025-02/WMM2025testvalues.pdf
+  were read directly from NCEI and are embedded in wmm2025.test.mjs as a second check.
+
+Licence
+  NCEI: "The WMM source code is in the public domain and not licensed or under copyright.
+  The information and software may be used freely by the public." 17 U.S.C. 403 notice:
+  this material is a work of the U.S. Government (NOAA NCEI) with the British Geological Survey.
+
+Citation
+  Chulliat, A., et al. (2025). The US/UK World Magnetic Model for 2025-2030: Technical Report.
+  NOAA NCEI. https://doi.org/10.25923/prbc-s316
+  Error model used (report eq. 43, also implemented identically in pygeomag 1.1.0):
+  sigmaD = sqrt(0.26^2 + (5417/H)^2) degrees, 1 sigma, H in nT.
+
+Dataset citation (NOAA NCEI metadata, publication 17 December 2024):
+  World Magnetic Model 2025. https://doi.org/10.25921/aqfd-sd83
+  https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ngdc%3AWMM2025/html
+  4 December 2026: local WMM2025.COF and cited pygeomag revision both return Git blob
+  098c579de9fd9bc9daae2811ae1d020194237815 and matching base64 content metadata.
+  No claim of byte identity to the original NOAA distribution; no coefficient bytes changed.
