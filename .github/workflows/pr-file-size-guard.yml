@@ -109,7 +109,7 @@ jobs:
 
 
   orient17a-browser:
-    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation'
+    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || github.event.pull_request.head.ref == 'engineering/kuiper-r09-crossbrowser-0401'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

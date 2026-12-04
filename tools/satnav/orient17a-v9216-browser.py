@@ -148,6 +148,79 @@ with sync_playwright() as p:
             after_deg=page.evaluate("""()=>Number(document.querySelector('#orient17a-arrow').style.transform.match(/rotate\\(([-.\\d]+)deg\\)/)[1])""")
             assert abs(after_deg)<5,(rotation,after_deg)
             assert abs((page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getBearing()")-90+180)%360-180)<.01
+            # KUIPER-R09: cover the other camera quadrants, with independent
+            # destination persistence and a fresh sample on each rotation.
+            for bearing in (180,270):
+                page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+                page.wait_for_timeout(40)
+                emit_heading(0)
+                expect(arrow).to_be_visible()
+                probe=page.evaluate("""bearing=>{
+                    const panel=document.querySelector('#satnav-compact');
+                    const map=panel.satnavSurvey.getMap();
+                    const arrow=document.querySelector('#orient17a-arrow');
+                    const snapshot=()=>({now:Date.now(),fix:panel.satnavSurvey.getFix(),
+                        target:structuredClone(panel.satnavOrientationTarget),
+                        frame:window.screen.orientation?.angle??window.orientation??0,
+                        bearing:map.getBearing(),hidden:arrow.hasAttribute('hidden'),
+                        transform:arrow.style.transform});
+                    const before=snapshot();
+                    map.jumpTo({bearing});
+                    window.dispatchEvent(new Event('deviceorientation'));
+                    return {before,after:snapshot()};
+                }""",bearing)
+                a,b=probe['before'],probe['after']
+                assert a['target']==target and b['target']==target,probe
+                assert a['frame']==b['frame'],probe
+                assert abs((b['bearing']-bearing+180)%360-180)<.01,probe
+                assert a['fix'] is not None and not a['hidden'],probe
+                if 0<=b['now']-a['fix']['timestampMs']<=10000:
+                    assert a['fix']==b['fix'],probe
+                # A fresh observation pair must restore the same earth-relative
+                # direction regardless of CI elapsed time or camera bearing.
+                page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+                page.wait_for_timeout(40)
+                emit_heading(0)
+                expect(arrow).to_be_visible()
+                recovered=page.evaluate("""()=>({
+                    target:document.querySelector('#satnav-compact').satnavOrientationTarget,
+                    bearing:document.querySelector('#satnav-compact').satnavSurvey.getMap().getBearing(),
+                    transform:document.querySelector('#orient17a-arrow').style.transform})""")
+                assert recovered['target']==target,recovered
+                assert abs((recovered['bearing']-bearing+180)%360-180)<.01,recovered
+                assert recovered['transform']==a['transform'],(probe,recovered)
+                print('KUIPER-R09 camera checkpoint PASS',bearing,probe,flush=True)
+            # Expire GPS independently of the compass without altering Date.now,
+            # injecting a stale position, or changing the destination.
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+            page.wait_for_timeout(40)
+            emit_heading(0)
+            expect(arrow).to_be_visible()
+            initial=page.evaluate("""()=>{const p=document.querySelector('#satnav-compact');
+                return {fix:p.satnavSurvey.getFix(),target:structuredClone(p.satnavOrientationTarget),
+                    starts:[...window.__lineGpsTest.records.starts]};}""")
+            assert initial['target']==target and initial['fix'] is not None,initial
+            expiry=initial['fix']['timestampMs']+10000
+            # Bound the number of real-time samples; stop when GPS has expired.
+            for _ in range(15):
+                page.wait_for_timeout(800)
+                emit_heading(0)
+                if page.evaluate("()=>Date.now()")>expiry: break
+            assert page.evaluate("()=>Date.now()")>expiry,initial
+            expect(arrow).to_be_hidden()
+            expect(card).to_contain_text('GPS uncertain')
+            expired=page.evaluate("""()=>{const p=document.querySelector('#satnav-compact');
+                return {fix:p.satnavSurvey.getFix(),target:structuredClone(p.satnavOrientationTarget),
+                    starts:[...window.__lineGpsTest.records.starts]};}""")
+            assert expired['target']==initial['target'],expired
+            assert expired['starts']==initial['starts']==[1],expired
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+            page.wait_for_timeout(40)
+            emit_heading(0)
+            expect(arrow).to_be_visible()
+            assert page.evaluate("()=>document.querySelector('#satnav-compact').satnavOrientationTarget")==target
+            assert page.evaluate("window.__lineGpsTest.records.starts")==[1]
+            print('KUIPER-R09 GPS expiry and recovery checkpoint PASS',initial,expired,flush=True)
             page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
             page.evaluate("p=>window.__lineGpsTest.emit(p,75)",start)
             expect(arrow).to_be_hidden()
