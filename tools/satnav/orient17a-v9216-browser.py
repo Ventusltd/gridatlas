@@ -210,6 +210,10 @@ with sync_playwright() as p:
             assert page.evaluate("()=>Date.now()")>expiry,initial
             expect(arrow).to_be_hidden()
             expect(card).to_contain_text('GPS uncertain')
+            # getFix() expires synchronously at 10 s, but the walk cartridge
+            # recomputes its transient orientation target on its 1 Hz render
+            # (no satnav:fix event fires on expiry). Allow one bounded cycle.
+            page.wait_for_function("()=>document.querySelector('#satnav-compact').satnavOrientationTarget==null",timeout=2500)
             expired=page.evaluate("""()=>{const p=document.querySelector('#satnav-compact');
                 return {fix:p.satnavSurvey.getFix(),target:structuredClone(p.satnavOrientationTarget),
                     endpoints:structuredClone(p.satnavSurvey.getEndpoints()),pins:structuredClone(p.satnavSurvey.getPins()),
