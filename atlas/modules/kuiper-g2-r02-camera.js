@@ -16,7 +16,6 @@ void async function () {
   ]);
   const { createFixOrder } = await import(new URL('tools/satnav/gps/kuiper-v9221-fix-order.mjs', root));
   const fixOrder = createFixOrder();
-  const { transferSelectedSecondary } = await import(new URL('tools/satnav/guidance/selected-secondary.mjs', root));
   const { holdsFix } = await import(new URL('tools/satnav/gps/kuiper-v9222-admission.mjs', root));
 
   const style = document.createElement('style');
@@ -569,10 +568,16 @@ void async function () {
     const neon = () => window.__GRIDATLAS_NEON_LINKS__;
     const clean = new MutationObserver(() => {if (!card.isConnected || card.dataset.site!==site) {++gridRequest;neon()?.clearSecondaryLinks?.(site);clean.disconnect();}});
     clean.observe(map.getContainer(),{childList:true,subtree:true,attributes:true,attributeFilter:['data-site']});
-    actions.append(button('Use selected substation as destination', () => {
-      const result = transferSelectedSecondary({current,selectedOrigin,site,
-        transfer: handle => panel.satnavSurvey.transferSearchDestination(handle)});
-      if (!result.ok) output.textContent = result.reason;
+    actions.append(button('Use selected substation as destination', async () => {
+      try {
+        const { transferSelectedSecondary } = await import(new URL('tools/satnav/guidance/selected-secondary.mjs', root));
+        if (!current()) return;
+        const result = transferSelectedSecondary({current,selectedOrigin,site,
+          transfer: handle => panel.satnavSurvey.transferSearchDestination(handle)});
+        if (!result.ok) output.textContent = result.reason;
+      } catch {
+        if (current()) output.textContent = 'Selected asset destination unavailable; try again';
+      }
     }), button('Ventus Grid Engine', async () => {
       const request = ++gridRequest;
       const valid = () => current() && request === gridRequest;
