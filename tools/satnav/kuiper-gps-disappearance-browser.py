@@ -73,7 +73,9 @@ def main():
                 ts=fresh();page.evaluate(EMIT_HEADING);page.wait_for_timeout(120)
             expect(page.locator("#orient17a-arrow")).to_be_visible(timeout=10000)
             keep(ts,"initial-fresh")
-            page.evaluate("()=>window.__GRIDATLAS_V9_MAP__.jumpTo({bearing:90})")
+            # Return nothing: jumpTo returns the Map, and serialising it stalls the harness > 10 s, so the fix
+            # legitimately expires (the source of the earlier "null fix after rotation").
+            page.evaluate("()=>{window.__GRIDATLAS_V9_MAP__.jumpTo({bearing:90});}")
             keep(ts,"rotation-alone")
             page.evaluate("t=>window.__kuiperDiag.emit(t-1000)",ts)
             keep(ts,"delayed-after-rotation")
