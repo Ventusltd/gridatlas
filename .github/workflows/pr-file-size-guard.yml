@@ -109,7 +109,7 @@ jobs:
 
 
   orient17a-browser:
-    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01')
+    if: github.event.pull_request.head.ref == 'engineering/orient-17a-navigation' || (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -158,7 +158,7 @@ jobs:
           "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: CIA-001 exact composition and GPS callback regression
-        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01')
+        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability'))
         run: |
           node tools/proofs/202612040409-cia001.proof.mjs
           node tools/proofs/202612041045-cia001.proof.mjs
@@ -176,7 +176,7 @@ jobs:
           node tools/satnav/kuiper-r02-gps-callback.test.mjs
           node --check atlas/modules/20261204-kuiper-r07-dock-lifecycle.js
       - name: CIA-001 isolated native dock regression
-        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01')
+        if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability'))
         env:
           KUIPER_BROWSER: ${{ matrix.browser }}
         run: |
@@ -188,7 +188,7 @@ jobs:
       - name: Actual V9.216 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
-          ORIENT_GENERATION: ${{ github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' && '202612041230' || ((github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01') && '202612041046' || '202612040240') }}
+          ORIENT_GENERATION: ${{ (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability') && '202612041230' || ((github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability')) && '202612041046' || '202612040240') }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17a.log" 2>&1 &
           server_pid=$!
@@ -200,6 +200,7 @@ jobs:
             # Reproduce the wall-clock-step freeze on inherited V9.220, then require V9.221 to pass every scenario.
             KUIPER_EXPECT_DEFECT=1 ORIENT_GENERATION=202612041046 "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-arrow-browser.py
             "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-arrow-browser.py
+            "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-v9221-layer-failure-browser.py
           fi
 
   orient17-browser:
