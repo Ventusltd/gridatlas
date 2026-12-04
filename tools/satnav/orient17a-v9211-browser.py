@@ -51,6 +51,18 @@ with sync_playwright() as p:
             page.wait_for_timeout(30)
             emit_heading(0)
             expect(arrow).to_be_visible()
+            # Map rotation is not handset rotation.
+            before=arrow.get_attribute('style')
+            page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:90})")
+            expect(arrow).to_be_visible()
+            assert arrow.get_attribute('style')==before
+            page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
+            page.evaluate("p=>window.__lineGpsTest.emit(p,75)",start)
+            expect(arrow).to_be_hidden()
+            page.wait_for_timeout(30)
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+            emit_heading(0)
+            expect(arrow).to_be_visible()
             page.wait_for_timeout(3200)
             expect(arrow).to_be_hidden()
             guide=page.locator('#satnav-walk-guidance')
@@ -62,6 +74,19 @@ with sync_playwright() as p:
             page.wait_for_timeout(1100)
             page.evaluate("p=>window.__lineGpsTest.emit(p,3)",target)
             expect(guide).to_contain_text('Near last pin')
+            # A visited intermediate pin survives a simulated page visibility suspension.
+            mid=[-.12,51.5005]
+            page.evaluate("pts=>document.querySelector('#satnav-compact').satnavSurvey.replacePlan(pts)",[start,mid,target])
+            page.wait_for_timeout(40)
+            for i in range(3):
+                page.evaluate("p=>window.__lineGpsTest.emit(p,3)",mid)
+                if i<2: page.wait_for_timeout(1100)
+            expect(guide).to_contain_text('Waypoint 2 of 2')
+            page.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));}""")
+            page.evaluate("""()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));}""")
+            page.wait_for_timeout(40)
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",mid)
+            expect(guide).to_contain_text('Waypoint 2 of 2')
             assert page.evaluate("window.__lineGpsTest.records.starts")==[1]
             page.locator('#satnav-toggle').tap()
             expect(card).to_be_visible()
