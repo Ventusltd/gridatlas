@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright, Error
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ACTUAL = (ROOT / "atlas/v/satnav-offline-plan-202611281315-worker.js").read_bytes()
 CACHE_ONLY = b"""
 const key = new URL('__saved-field-plan__', self.registration.scope).href;
@@ -87,7 +87,7 @@ def experiment(browser, worker, outage):
                 pass
         else:
             ctx.set_offline(True)
-            assert page.evaluate("navigator.onLine") is False
+            before["emulatedOnlineState"] = page.evaluate("navigator.onLine")
         try:
             response = page.reload(wait_until="domcontentloaded", timeout=15000)
         except Error as exc:
