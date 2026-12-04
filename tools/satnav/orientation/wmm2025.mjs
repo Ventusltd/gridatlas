@@ -181,13 +181,32 @@ export function declination({ latitude, longitude, altitudeKm = 0, when = Date.n
 
 const normalise = d => (d % 360 + 360) % 360;
 
+// Advance warning for the 1 January 2030 validity cliff. 'replace-soon' starts
+// six months ahead so a WMM2030 swap can ship before the evaluator fails closed.
+export const WMM2025_REPLACE_SOON_MS = Date.UTC(2029, 6, 1);
+export const WMM2025_EXPIRES_MS = Date.UTC(2030, 0, 1);
+export function wmmExpiryStatus(now = Date.now()) {
+  const ms = now instanceof Date ? now.getTime() : now;
+  if (!Number.isFinite(ms)) return 'expired'; // unknown clock: fail closed
+  if (ms < Date.UTC(2025, 0, 1)) return 'not-yet-valid';
+  if (ms >= WMM2025_EXPIRES_MS) return 'expired';
+  return ms >= WMM2025_REPLACE_SOON_MS ? 'replace-soon' : 'ok';
+}
+
+// Headings minted by magneticToTrue(). Only these may pass through as 'true':
+// a sensor or caller cannot label its own output 'true' to skip correction,
+// and re-applying magneticToTrue() to its own output is an exact no-op.
+const MINTED = new WeakSet();
+export const isWmmCorrected = heading => typeof heading === 'object' && heading !== null && MINTED.has(heading);
+
 /**
  * Convert a magnetic heading to the true-north heading object expected by
  * orient17a-navigation.relativeGuidance(): { reference:'true', degrees,
  * accuracyDeg, timestampMs, disturbed }.
  *
  * heading: { reference, degrees, accuracyDeg, timestampMs, disturbed }
- *   reference 'true' passes through unchanged; 'magnetic' is corrected;
+ *   reference 'true' passes through unchanged ONLY if this function minted it
+ *   (isWmmCorrected), otherwise it is refused; 'magnetic' is corrected;
  *   'sensor' (W3C absolute orientation) is corrected ONLY when
  *   options.sensorIsMagnetic === true, because the W3C specification does not
  *   say whether its earth frame is magnetic or true north.
@@ -197,26 +216,61 @@ const normalise = d => (d % 360 + 360) % 360;
  *   uncertainty sum used by relativeGuidance().
  * Returns { heading, declination, reason }; heading is null when unsafe.
  */
-export function magneticToTrue(heading, position, { when = heading?.timestampMs ?? Date.now(), sigmaMultiplier = 2, sensorIsMagnetic = false } = {}) {
+/**
+ * Bounded declination cache for render loops. A cached result is reused only
+ * while the position is within distanceM, the time within ageMs and the
+ * altitude within altitudeKm of the evaluated point, and only for ok results.
+ * Defaults (1 km, 1 day, 1 km) bound the reuse error across Great Britain to
+ * about 0.012 deg: max horizontal gradient 0.009 deg/km (NW Scotland edge),
+ * max secular change 0.0007 deg/day, max vertical gradient 0.002 deg/km.
+ */
+export function createDeclinationCache({ distanceM = 1000, ageMs = 86_400_000, altitudeKm: dAlt = 1 } = {}) {
+  let last = null, hits = 0, misses = 0;
+  function get({ latitude, longitude, altitudeKm = 0 }, when) {
+    const ms = when instanceof Date ? when.getTime() : when;
+    if (last && Number.isFinite(ms) && [latitude, longitude, altitudeKm].every(Number.isFinite)
+        && wmmExpiryStatus(ms) !== 'expired' && wmmExpiryStatus(ms) !== 'not-yet-valid') {
+      const dLon = ((longitude - last.longitude + 540) % 360) - 180;
+      const north = (latitude - last.latitude) * 111_320;
+      const east = dLon * 111_320 * Math.cos(((latitude + last.latitude) / 2) * RAD);
+      if (Math.hypot(north, east) <= distanceM && Math.abs(ms - last.ms) <= ageMs
+          && Math.abs(altitudeKm - last.altitudeKm) <= dAlt) { hits++; return last.d; }
+    }
+    misses++;
+    const d = declination({ latitude, longitude, altitudeKm, when: ms });
+    last = d.ok ? { latitude, longitude, altitudeKm, ms, d } : null;
+    return d;
+  }
+  const cache = Object.freeze({ get, stats: () => ({ hits, misses }), clear: () => { last = null; }, limits: Object.freeze({ distanceM, ageMs, altitudeKm: dAlt }) });
+  CACHES.add(cache);
+  return cache;
+}
+// Only caches built here are honoured, so a caller cannot inject a forged declination.
+const CACHES = new WeakSet();
+
+export function magneticToTrue(heading, position, { when = heading?.timestampMs ?? Date.now(), sigmaMultiplier = 2, sensorIsMagnetic = false, cache = null } = {}) {
   const fail = (reason, d = null) => ({ heading: null, declination: d, reason });
   if (!heading || !Number.isFinite(heading.degrees) || heading.degrees < 0 || heading.degrees > 360) return fail('Heading missing or invalid');
-  if (heading.reference === 'true') return { heading, declination: null, reason: null };
+  if (heading.reference === 'true') {
+    return MINTED.has(heading) ? { heading, declination: null, reason: null }
+      : fail('Unverified "true" reference: only WMM-corrected headings pass through');
+  }
   const magnetic = heading.reference === 'magnetic' || (heading.reference === 'sensor' && sensorIsMagnetic === true);
   if (!magnetic) return fail(`Heading reference "${heading.reference}" not known to be magnetic north`);
   if (!Number.isFinite(heading.accuracyDeg) || heading.accuracyDeg < 0) return fail('Heading accuracy unknown');
   if (!Number.isFinite(sigmaMultiplier) || sigmaMultiplier < 0) return fail('Invalid sigma multiplier');
-  const d = declination({ latitude: position?.latitude, longitude: position?.longitude, altitudeKm: position?.altitudeKm ?? 0, when });
+  const pos = { latitude: position?.latitude, longitude: position?.longitude, altitudeKm: position?.altitudeKm ?? 0 };
+  const d = cache && CACHES.has(cache) ? cache.get(pos, when) : declination({ ...pos, when });
   if (!d.ok) return fail(d.reason, d);
-  return {
-    heading: {
-      reference: 'true',
-      degrees: normalise(heading.degrees + d.declinationDeg),
-      accuracyDeg: heading.accuracyDeg + sigmaMultiplier * d.sigmaDeg,
-      timestampMs: heading.timestampMs,
-      disturbed: heading.disturbed === true,
-      source: { from: heading.reference, model: d.model, declinationDeg: d.declinationDeg, sigmaDeg: d.sigmaDeg, zone: d.zone },
-    },
-    declination: d,
-    reason: null,
-  };
+  const corrected = Object.freeze({
+    reference: 'true',
+    degrees: normalise(heading.degrees + d.declinationDeg),
+    accuracyDeg: heading.accuracyDeg + sigmaMultiplier * d.sigmaDeg,
+    timestampMs: heading.timestampMs,
+    disturbed: heading.disturbed === true,
+    source: Object.freeze({ from: heading.reference, model: d.model, declinationDeg: d.declinationDeg, sigmaDeg: d.sigmaDeg,
+      sigmaMultiplier, zone: d.zone, altitudeSource: position?.altitudeSource ?? 'caller', altitudeKm: position?.altitudeKm ?? 0 }),
+  });
+  MINTED.add(corrected);
+  return { heading: corrected, declination: d, reason: null };
 }
