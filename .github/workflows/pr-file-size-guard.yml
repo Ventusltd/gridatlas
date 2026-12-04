@@ -127,26 +127,31 @@ jobs:
       - name: Verify numbered candidate and core contracts
         run: |
           node tools/proofs/202612032137-orient17a.proof.mjs
+          node tools/proofs/202612040045-orient17a.proof.mjs
+          node --test tools/satnav/orientation/wmm2025.test.mjs tools/satnav/orientation/orient17a-v9211-heading.test.mjs
           node tools/satnav/orientation/orient17a-navigation.test.mjs
           node tools/satnav/walk/orient17a-continuity.test.mjs
           node --check atlas/modules/202612032137-orient17a-camera.js
           node --check atlas/modules/202612032137-orient17a-compass.js
           node --check atlas/modules/202612032137-orient17a-walk.js
+          node --check atlas/modules/202612040045-orient17a-camera.js
+          node --check atlas/modules/202612040045-orient17a-compass.js
+          node --check atlas/modules/202612040045-orient17a-walk.js
           node tools/scope/loop.mjs lint
           node tools/scope/loop.mjs state --stdout > "$RUNNER_TEMP/state"
           diff -u STATE.md "$RUNNER_TEMP/state"
           python3 -m venv "$RUNNER_TEMP/orient17a"
           "$RUNNER_TEMP/orient17a/bin/python" -m pip install --require-virtualenv playwright==1.63.0
           "$RUNNER_TEMP/orient17a/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
-      - name: Actual composed map with boundary sensors (partial, WMM pending)
+      - name: Actual V9.211 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17a.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612032137/
-          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-browser.py
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040045/
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9211-browser.py
 
   orient17-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'

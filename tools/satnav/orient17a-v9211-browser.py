@@ -1,0 +1,74 @@
+"""V9.211 composed application acceptance: simulated acquisition, not device evidence."""
+import os
+from pathlib import Path
+from runpy import run_path
+from playwright.sync_api import expect,sync_playwright
+gps=run_path(str(Path(__file__).with_name('compact-browser.py')))['GPS_SPY']
+start=[-.12,51.5]
+target=[-.12,51.501]
+site='http://127.0.0.1:8873/atlas/v/202612040045/'
+with sync_playwright() as p:
+    browser=getattr(p,os.environ['ORIENT_BROWSER']).launch()
+    for width,height in [(390,844),(844,390),(1366,768),(1920,1080)]:
+        with browser.new_context(viewport={'width':width,'height':height},has_touch=True) as ctx:
+            ctx.add_init_script(gps)
+            ctx.add_init_script("""Object.defineProperty(window,'DeviceOrientationEvent',{configurable:true,value:class extends Event{static async requestPermission(){return 'granted';}}});""")
+            page=ctx.new_page()
+            page.goto(site,wait_until='domcontentloaded',timeout=90000)
+            page.wait_for_function("()=>document.querySelector('#satnav-compact')?.satnavSurvey?.getMap()?.getLayer('l-sat')&&document.querySelector('#satnav-walk-mode')&&document.querySelector('#field-compass-toggle')",timeout=120000)
+            if not page.locator('#satnav-compact').is_visible(): page.locator('#satnav-toggle').tap()
+            page.evaluate("pts=>document.querySelector('#satnav-compact').satnavSurvey.replacePlan(pts)",[start,target])
+            mode=page.locator('#satnav-walk-mode')
+            button=page.locator('#satnav-walk-start')
+            for val in ('walking','driving','mapped'):
+                mode.select_option(val)
+                expect(button).to_be_disabled()
+            mode.select_option('direct')
+            button.tap()
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+            card=page.locator('#orient17a-direction')
+            arrow=page.locator('#orient17a-arrow')
+            expect(card).to_be_visible()
+            expect(card).to_contain_text('Direction uncertain')
+            expect(card).to_contain_text('straight line')
+            expect(arrow).to_be_hidden()
+            page.locator('#field-compass-toggle').tap()
+            page.evaluate("""()=>{const e=new Event('deviceorientation');Object.defineProperties(e,{webkitCompassHeading:{value:90},webkitCompassAccuracy:{value:3},beta:{value:0},gamma:{value:0}});window.dispatchEvent(e);}""")
+            expect(arrow).to_be_visible()
+            def emit_heading(heading, accuracy=3, beta=0):
+                page.evaluate("""args=>{const e=new Event('deviceorientation');Object.defineProperties(e,{webkitCompassHeading:{value:args[0]},webkitCompassAccuracy:{value:args[1]},beta:{value:args[2]},gamma:{value:0}});window.dispatchEvent(e);}""",[heading,accuracy,beta])
+            for heading in (0,45,90,135,180,225,270,315):
+                page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+                emit_heading(heading,-1)
+                expect(arrow).to_be_hidden()
+                page.wait_for_timeout(30)
+                emit_heading(heading)
+                expect(arrow).to_be_visible()
+                actual=page.evaluate("""()=>Number(document.querySelector('#orient17a-arrow').style.transform.match(/rotate\(([-.\d]+)deg\)/)[1])""")
+                assert abs((actual+heading+180)%360-180)<5,(heading,actual)
+            emit_heading(0,3,100)
+            expect(arrow).to_be_hidden()
+            page.wait_for_timeout(30)
+            emit_heading(0)
+            expect(arrow).to_be_visible()
+            page.wait_for_timeout(3200)
+            expect(arrow).to_be_hidden()
+            guide=page.locator('#satnav-walk-guidance')
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",target)
+            expect(guide).not_to_contain_text('Near last pin')
+            page.wait_for_timeout(1100)
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",target)
+            expect(guide).not_to_contain_text('Near last pin')
+            page.wait_for_timeout(1100)
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",target)
+            expect(guide).to_contain_text('Near last pin')
+            assert page.evaluate("window.__lineGpsTest.records.starts")==[1]
+            page.locator('#satnav-toggle').tap()
+            expect(card).to_be_visible()
+            page.locator('#satnav-toggle').tap()
+            page.locator('#satnav-walk-stop').tap()
+            expect(card).to_be_hidden()
+            assert page.evaluate("window.__lineGpsTest.records.stops")==[1]
+            page.screenshot(path=f"orient17a-{os.environ['ORIENT_BROWSER']}-{width}x{height}.png")
+            print('V9.211 composed acquisition checkpoint PASS',os.environ['ORIENT_BROWSER'],width,height,flush=True)
+    browser.close()
