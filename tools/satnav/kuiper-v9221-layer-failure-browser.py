@@ -27,7 +27,7 @@ INIT = """(()=>{Object.defineProperty(window,'DeviceOrientationEvent',{configura
 EMIT = """h=>{const e=new Event('deviceorientation');Object.defineProperties(e,{webkitCompassHeading:{value:h},webkitCompassAccuracy:{value:3},beta:{value:0},gamma:{value:0}});window.dispatchEvent(e);}"""
 STATE = """()=>{const s=document.querySelector('#satnav-compact').satnavSurvey,f=s.getFix(),a=document.querySelector('#orient17a-arrow');
  return {tracking:s.isTracking(),fix:f&&[f.longitude,f.latitude],gps:window.__lineGpsTest.records,arrowVisible:!!a&&!a.hasAttribute('hidden'),
-  ukpn:document.getElementById('lbl-ukpn_secondary')?.innerText??null,kv11:document.getElementById('lbl-11kv')?.innerText??null,
+  ukpn:document.getElementById('lbl-ukpn_secondary')?.textContent??null,kv11:document.getElementById('lbl-11kv')?.textContent??null,
   ukpnData:window.__GRIDATLAS_UKPN_DATA__,mapSame:window.__GRIDATLAS_V9_MAP__===window.__lfMap,route:location.pathname}}"""
 UKPN_DATA = '**/ukpn-secondary/**/*.parquet'
 
@@ -120,6 +120,14 @@ def main():
             fix(); heading(0); page.wait_for_timeout(150)
         expect(page.locator('#orient17a-arrow')).to_be_visible(timeout=5000)
         check_live('A-after', page.evaluate(STATE), lat[0])
+        # Observational (not asserted): how many UKPN Parquet re-requests a persistent failure
+        # causes during a fixed 30 s walk (one fresh fix + heading every ~0.5 s, follow camera on).
+        r0, a0 = page.evaluate("()=>window.__GRIDATLAS_UKPN_DATA__.mapRequests"), len(aborted)
+        t1 = time.monotonic()
+        while time.monotonic() - t1 < 30:
+            fix(); heading(0); page.wait_for_timeout(500)
+        check_live('A-retry-window', page.evaluate(STATE), lat[0])
+        log['ukpn_failed_retry_30s'] = {'mapRequests_delta': page.evaluate("()=>window.__GRIDATLAS_UKPN_DATA__.mapRequests") - r0, 'aborted_delta': len(aborted) - a0}
         log['scenarios']['A_ukpn_abort'] = {'label': s['ukpn'], 'samples': n, 'arrow_hidden_samples': hidden, 'seconds': secs, 'mapRequests': s['ukpnData'].get('mapRequests')}
 
         # B. 11 kV layer data aborted mid-walk (zoom >= 13.5 makes it eligible).
@@ -142,7 +150,8 @@ def main():
         final = page.evaluate(STATE)
         check_live('final', final, lat[0])
         assert not crashes and not errors and len(nav) == baseline_nav, (crashes, errors, nav)
-        log['aborted'] = aborted
+        log['aborted_total'] = {k: sum(1 for a in aborted if a[0] == k) for k in ('ukpn', '11kv')}
+        log['aborted_urls'] = sorted({a[1] for a in aborted})
         log['console_errors'] = console_errors[-12:]
         log['final'] = {k: final[k] for k in ('tracking', 'fix', 'gps', 'arrowVisible', 'ukpn', 'kv11')}
         log['result'] = 'pass'
