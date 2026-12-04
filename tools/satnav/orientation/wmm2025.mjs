@@ -218,30 +218,50 @@ export const isWmmCorrected = heading => typeof heading === 'object' && heading 
  */
 /**
  * Bounded declination cache for render loops. A cached result is reused only
- * while the position is within distanceM, the time within ageMs and the
- * altitude within altitudeKm of the evaluated point, and only for ok results.
- * Defaults (1 km, 1 day, 1 km) bound the reuse error across Great Britain to
- * about 0.012 deg: max horizontal gradient 0.009 deg/km (NW Scotland edge),
- * max secular change 0.0007 deg/day, max vertical gradient 0.002 deg/km.
+ * while the time is within ageMs, the altitude within altitudeKm and the
+ * position within a radius chosen so that reuse error stays below maxErrorDeg
+ * ANYWHERE: on each fill the local horizontal declination gradient is measured
+ * (two extra evaluations 1 km north and east) and the radius is
+ * min(distanceM, share of maxErrorDeg / gradient). Only zone 'normal' results
+ * with H >= 1.25 x the caution threshold are cached, so a cached value can
+ * never carry across a caution or blackout boundary. In Great Britain
+ * (gradient <= 0.009 deg/km, H >= 14,800 nT) the radius is the full 1 km.
  */
-export function createDeclinationCache({ distanceM = 1000, ageMs = 86_400_000, altitudeKm: dAlt = 1 } = {}) {
+export function createDeclinationCache({ distanceM = 1000, ageMs = 86_400_000, altitudeKm: dAlt = 1, maxErrorDeg = 0.015 } = {}) {
   let last = null, hits = 0, misses = 0;
+  const KM_LAT = 1 / 111.2;
+  function gradientDegPerKm(p, ms) {
+    const at = q => declination({ ...q, when: ms });
+    const a = at(p), n = at({ ...p, latitude: p.latitude + KM_LAT }),
+      e = at({ ...p, longitude: p.longitude + KM_LAT / Math.max(1e-6, Math.cos(p.latitude * RAD)) });
+    if (!a.ok || !n.ok || !e.ok) return Infinity;
+    const w = d => ((d + 540) % 360) - 180;
+    return Math.hypot(w(n.declinationDeg - a.declinationDeg), w(e.declinationDeg - a.declinationDeg));
+  }
   function get({ latitude, longitude, altitudeKm = 0 }, when) {
     const ms = when instanceof Date ? when.getTime() : when;
-    if (last && Number.isFinite(ms) && [latitude, longitude, altitudeKm].every(Number.isFinite)
-        && wmmExpiryStatus(ms) !== 'expired' && wmmExpiryStatus(ms) !== 'not-yet-valid') {
+    const st = Number.isFinite(ms) ? wmmExpiryStatus(ms) : 'expired';
+    if (last && st !== 'expired' && st !== 'not-yet-valid' && [latitude, longitude, altitudeKm].every(Number.isFinite)) {
       const dLon = ((longitude - last.longitude + 540) % 360) - 180;
       const north = (latitude - last.latitude) * 111_320;
       const east = dLon * 111_320 * Math.cos(((latitude + last.latitude) / 2) * RAD);
-      if (Math.hypot(north, east) <= distanceM && Math.abs(ms - last.ms) <= ageMs
+      if (Math.hypot(north, east) <= last.radiusM && Math.abs(ms - last.ms) <= ageMs
           && Math.abs(altitudeKm - last.altitudeKm) <= dAlt) { hits++; return last.d; }
     }
     misses++;
     const d = declination({ latitude, longitude, altitudeKm, when: ms });
-    last = d.ok ? { latitude, longitude, altitudeKm, ms, d } : null;
+    last = null;
+    if (d.ok && d.zone === 'normal' && d.hNt >= 1.25 * WMM2025.cautionHNt) {
+      // Budget: two thirds of maxErrorDeg for horizontal reuse; the rest covers
+      // one day of secular change and 1 km of altitude (both <= ~0.002 deg in GB).
+      const g = gradientDegPerKm({ latitude, longitude, altitudeKm }, ms);
+      const radiusM = Number.isFinite(g) && g > 0 ? Math.min(distanceM, (2 / 3) * maxErrorDeg / g * 1000) : 0;
+      if (radiusM > 0) last = { latitude, longitude, altitudeKm, ms, d, radiusM };
+    }
     return d;
   }
-  const cache = Object.freeze({ get, stats: () => ({ hits, misses }), clear: () => { last = null; }, limits: Object.freeze({ distanceM, ageMs, altitudeKm: dAlt }) });
+  const cache = Object.freeze({ get, stats: () => ({ hits, misses, radiusM: last?.radiusM ?? null }), clear: () => { last = null; },
+    limits: Object.freeze({ distanceM, ageMs, altitudeKm: dAlt, maxErrorDeg }) });
   CACHES.add(cache);
   return cache;
 }

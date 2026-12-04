@@ -48,7 +48,7 @@ gate('G1', 'orientation unit tests', () => {
     const n = k => Number((r.out.match(new RegExp(`^# ${k} (\\d+)`, 'm')) || [])[1] ?? NaN);
     return { file: f, pass: n('pass'), fail: n('fail'), code: r.code };
   });
-  const ok = per.every(p => p.code === 0 && p.fail === 0 && p.pass > 0);
+  const ok = files.length > 0 && per.every(p => p.code === 0 && p.fail === 0 && p.pass > 0);
   const pass = per.reduce((s, p) => s + p.pass, 0);
   return { status: ok ? 'PASS' : 'FAIL', summary: `${pass} tests in ${files.length} files`, per };
 });
@@ -115,7 +115,12 @@ gate('G4', 'differential regression vs previous version', () => {
   if (r.code !== 0) return { status: 'FAIL', summary: 'differential script failed', detail: r.out.slice(-2000) };
   const d = JSON.parse(r.out.trim().split('\n').at(-1));
   // Evaluator must be bit-identical; boundary may differ only within the cache bound (0.02 deg).
-  const ok = d.fieldMax === 0 && d.mttMax === 0 && d.accMax === 0 && d.bMax < 0.02 && !d.changes['accepted-now'];
+  // A candidate that refuses everything must not pass: require broad overlap
+  // and assert every intended behaviour change explicitly.
+  const intendedOk = d.intended.altitude900kmNew === 'assumed-0km' && d.intended.selfLabelledTrueNew === 'refused'
+    && d.intended.staleHeading4sNew === 'refused' && d.intended.zeroAccuracyNew === 'refused';
+  const ok = d.fieldMax === 0 && d.mttMax === 0 && d.accMax === 0 && d.bMax < 0.02 && !d.changes['accepted-now']
+    && d.compared >= 1500 && (d.changes['refused-now'] || 0) <= 200 && intendedOk;
   return { status: ok ? 'PASS' : 'FAIL', baselineCommit: git(args.baseline, 'rev-parse', 'HEAD'),
     summary: `evaluator max diff ${d.fieldMax}, boundary max diff ${d.bMax.toExponential(2)} deg over ${d.compared}, refused-now ${d.changes['refused-now'] || 0}, accepted-now ${d.changes['accepted-now'] || 0}`, ...d };
 });
@@ -124,13 +129,18 @@ gate('G4', 'differential regression vs previous version', () => {
 gate('G5', 'CVAA vaccines: no new findings vs baseline', () => {
   const inoculate = args.cvaa && join(args.cvaa, 'inoculate.mjs');
   if (!inoculate || !existsSync(inoculate) || !args.baseline) return { status: 'NOT-RUN', summary: 'needs --cvaa and --baseline' };
+  // Fails closed: a crash, an invalid registry or unparseable output is never "no findings".
   const findings = dir => {
     const r = sh(process.execPath, [inoculate, dir], args.cvaa);
-    const set = new Set(); let rule = '';
+    if (r.code !== 0 && r.code !== 1) throw new Error(`inoculate exit ${r.code} on ${dir}`);
+    if (/REGISTRY INVALID/i.test(r.out)) throw new Error(`CVAA registry invalid on ${dir}`);
+    const set = new Set(); let rule = '', rules = 0;
     for (const line of r.out.split('\n')) {
-      const m = line.match(/^(FAIL|immune|skip)\s+(\S+)/); if (m) { rule = m[1] === 'FAIL' ? m[2] : ''; continue; }
+      const m = line.match(/^(FAIL|immune|skip)\s+(\S+)/); if (m) { rules++; rule = m[1] === 'FAIL' ? m[2] : ''; continue; }
       const f = line.match(/^\s+- (.*)$/); if (f && rule && !/^D0 /.test(f[1])) set.add(rule + ': ' + f[1]);
     }
+    if (rules < 10) throw new Error(`only ${rules} CVAA rule lines parsed on ${dir}`);
+    if (r.code === 1 && set.size === 0 && !/not immune/.test(r.out)) throw new Error(`inoculate failed without findings on ${dir}`);
     return set;
   };
   const base = findings(args.baseline), cand = findings(repo);
@@ -166,7 +176,9 @@ const receipt = {
   node: process.version, ranAt: new Date().toISOString(), versions,
   evidenceClass: 'numerical and unit only; no browser, no physical device',
   gates,
-  verdict: gates.some(g => g.status === 'FAIL') ? 'FAIL' : gates.some(g => g.status === 'NOT-RUN') ? 'INCOMPLETE' : 'PASS',
+  // A dirty tree is not a commit: its verdict can be at best INCOMPLETE.
+  verdict: gates.some(g => g.status === 'FAIL') ? 'FAIL'
+    : gates.some(g => g.status === 'NOT-RUN') || git(repo, 'status', '--porcelain') !== '' ? 'INCOMPLETE' : 'PASS',
 };
 if (args.receipt) writeFileSync(args.receipt, JSON.stringify(receipt, null, 1) + '\n');
 console.log(`verdict ${receipt.verdict} (candidate ${receipt.candidateCommit.slice(0, 12)}${receipt.candidateDirty ? ' + uncommitted' : ''})`);

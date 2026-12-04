@@ -84,7 +84,12 @@ export function evaluateObservation(observation, fix, now = Date.now()) {
     altitudeKm: alt.altitudeKm,
     altitudeSource: alt.altitudeSource,
   }, { when: t, cache });
-  return result.heading ? { heading: result.heading, reason: null, expiry } : refuse(result.reason);
+  if (!result.heading) return refuse(result.reason);
+  // Caution zone (2000 <= H < 6000 nT): refused, matching the V9.211 adapter.
+  // The WMM error model still applies there, but horizontal-field compasses
+  // become unreliable; the arrow stays suppressed rather than widened.
+  if (result.heading.source.zone !== 'normal') return refuse('Magnetic caution zone: compass unreliable');
+  return { heading: result.heading, reason: null, expiry };
 }
 
 export function trueHeadingFromObservation(observation, fix, now = Date.now()) {

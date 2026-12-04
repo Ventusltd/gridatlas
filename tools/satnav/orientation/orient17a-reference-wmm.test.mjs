@@ -142,9 +142,15 @@ test('blackout and caution zones', () => {
   assert.equal(evaluateObservation(obs({ timestampMs: t }), blk, t).heading, null);
   assert.match(evaluateObservation(obs({ timestampMs: t }), blk, t).reason, /blackout/);
   const cau = { latitude: 80, longitude: -96, altitude: 48_000, altitudeAccuracy: 10, accuracyM: 5, timestampMs: t };
-  const h = trueHeadingFromObservation(obs({ timestampMs: t }), cau, t);
-  assert.equal(h.source.zone, 'caution');
-  assert.ok(h.accuracyDeg > 10 + 2 * 2, 'caution zone sigma inflates accuracy');
+  assert.equal(trueHeadingFromObservation(obs({ timestampMs: t }), cau, t), null, 'caution zone refused');
+  assert.match(evaluateObservation(obs({ timestampMs: t }), cau, t).reason, /caution/);
+  // Review finding: caution point A then blackout point B 891 m away must not reuse A.
+  const n = Date.UTC(2026, 11, 4, 12);
+  const A = { latitude: -61.671, longitude: 136, accuracyM: 5, timestampMs: n };
+  const B = { latitude: -61.679, longitude: 136, accuracyM: 5, timestampMs: n };
+  evaluateObservation(obs({ timestampMs: n }), A, n);
+  const rb = evaluateObservation(obs({ timestampMs: n }), B, n);
+  assert.equal(rb.heading, null); assert.match(rb.reason, /blackout/);
 });
 
 test('declination cache: bounded reuse, ok-only, untrusted caches ignored', () => {
@@ -160,9 +166,20 @@ test('declination cache: bounded reuse, ok-only, untrusted caches ignored', () =
   // Cache must not carry a valid result across the 2030 cliff.
   c.get(p, WMM2025_EXPIRES_MS - 1000);
   assert.equal(c.get(p, WMM2025_EXPIRES_MS + 1000).ok, false);
-  // Reuse error is bounded: worst-case GB gradient 0.009 deg/km.
-  const exact = declination({ ...p, latitude: p.latitude + 0.008, when: NOW }).declinationDeg;
-  assert.ok(Math.abs(exact - d1.declinationDeg) < 0.02);
+  // Reuse error is bounded worldwide, not only in GB: random normal-zone points.
+  let s = 11; const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  let worst = 0;
+  for (let i = 0; i < 3000; i++) {
+    const w = createDeclinationCache();
+    const q = { latitude: -85 + 170 * rnd(), longitude: -180 + 360 * rnd(), altitudeKm: 0 };
+    const d0 = w.get(q, NOW); const r = w.stats().radiusM; if (!r) continue;
+    const ang = 2 * Math.PI * rnd(), m = r * 0.999;
+    const q2 = { ...q, latitude: q.latitude + m * Math.cos(ang) / 111_320, longitude: q.longitude + m * Math.sin(ang) / (111_320 * Math.cos(q.latitude * Math.PI / 180)) };
+    if (w.get(q2, NOW) !== d0) continue;
+    const exact = declination({ ...q2, when: NOW }).declinationDeg;
+    worst = Math.max(worst, Math.abs(((exact - d0.declinationDeg + 540) % 360) - 180));
+  }
+  assert.ok(worst < 0.015, `worldwide reuse error ${worst}`);
   // A forged cache object is ignored, not trusted.
   const forgedCache = { get: () => ({ ok: true, declinationDeg: 45, sigmaDeg: 0, zone: 'normal', model: 'WMM-2025' }) };
   const r = magneticToTrue(obs(), OXFORD, { when: NOW, cache: forgedCache });
