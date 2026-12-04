@@ -26,6 +26,41 @@ concurrency:
 
 jobs:
 
+  # Claude's independent ORIENT-17A harness: runs on every push to PR #150 and
+  # re-tests ChatGPT's CURRENT integration head, so each push yields a fresh
+  # versioned receipt in the job summary. Extends this file, no tenth workflow.
+  claude-orient17a-harness:
+    if: github.event.pull_request.head.ref == 'engineering/claude-orient17a-wmm'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Ventusltd/cvaa
+          ref: 5241e6f9701a64e84be6ba2edbecedc3403303e8
+          path: .ci-cvaa
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - name: Harness vs previous Claude commit and ChatGPT's current head
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" e8100432256c5b0c3818f0207777d796aefdd0b2
+          git fetch --no-tags origin engineering/orient-17a-navigation
+          git worktree add --detach "$RUNNER_TEMP/chatgpt" FETCH_HEAD
+          mv .ci-cvaa "$RUNNER_TEMP/cvaa"
+          set +e
+          node tools/satnav/orientation/orient17a-claude-harness.mjs --baseline "$RUNNER_TEMP/base" \
+            --chatgpt "$RUNNER_TEMP/chatgpt" --cvaa "$RUNNER_TEMP/cvaa" --receipt "$RUNNER_TEMP/receipt.json"
+          code=$?
+          { echo '## ORIENT-17A Claude harness receipt'; echo '```json'; cat "$RUNNER_TEMP/receipt.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
   vedic-regional-core:
     if: github.event.pull_request.head.ref == 'engineering/vedic-turn-01'
     runs-on: ubuntu-24.04

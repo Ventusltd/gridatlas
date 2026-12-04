@@ -112,7 +112,9 @@ test('magneticToTrue: reference rules and uncertainty propagation', () => {
   assert.equal(magneticToTrue(mag, pos, { when, sigmaMultiplier: 1 }).heading.accuracyDeg, 5 + d.sigmaDeg);
   assert.equal(magneticToTrue({ ...mag, degrees: 359.9 }, pos, { when }).heading.degrees < 360, true);
   const t = { reference: 'true', degrees: 1, accuracyDeg: 1, timestampMs: when };
-  assert.equal(magneticToTrue(t, pos).heading, t);
+  // A self-labelled 'true' heading is refused; a WMM-minted one is an exact no-op.
+  assert.equal(magneticToTrue(t, pos).heading, null);
+  assert.equal(magneticToTrue(r.heading, pos).heading, r.heading);
   assert.equal(magneticToTrue({ ...mag, reference: 'sensor' }, pos, { when }).heading, null);
   assert.equal(magneticToTrue({ ...mag, reference: 'sensor' }, pos, { when, sensorIsMagnetic: true }).heading.reference, 'true');
   assert.equal(magneticToTrue({ ...mag, accuracyDeg: null }, pos, { when }).heading, null);
