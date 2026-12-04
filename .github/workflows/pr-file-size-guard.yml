@@ -368,6 +368,46 @@ jobs:
           exit "$rc"
 
 
+
+  kuiper-r05-stability:
+    if: github.event.pull_request.head.ref == 'engineering/kuiper-r05-stability-0401'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        ukpn: ['off', 'on']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact candidate and lifecycle stress
+        run: |
+          node tools/proofs/202612040240-orient17a.proof.mjs
+          node tools/secondary/kuiper-r05-viewport-churn.test.mjs
+          python3 -m py_compile tools/satnav/kuiper-r05-v9217-soak.py
+      - name: Install existing pinned browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/r05"
+          "$RUNNER_TEMP/r05/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/r05/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: V9.217 thirty-minute matched mixed-use soak
+        env:
+          G203_BROWSER: ${{ matrix.browser }}
+          G203_UKPN: ${{ matrix.ukpn }}
+          R05_DURATION_SECONDS: '1800'
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/r05-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040240/
+          "$RUNNER_TEMP/r05/bin/python" tools/satnav/kuiper-r05-v9217-soak.py
+
   g203-soak:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04
