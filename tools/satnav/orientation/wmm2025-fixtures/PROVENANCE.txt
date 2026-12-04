@@ -29,3 +29,10 @@ Citation
   NOAA NCEI. https://doi.org/10.25923/prbc-s316
   Error model used (report eq. 43, also implemented identically in pygeomag 1.1.0):
   sigmaD = sqrt(0.26^2 + (5417/H)^2) degrees, 1 sigma, H in nT.
+
+Dataset citation (NOAA NCEI metadata, publication 17 December 2024):
+  World Magnetic Model 2025. https://doi.org/10.25921/aqfd-sd83
+  https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ngdc%3AWMM2025/html
+  4 December 2026: local WMM2025.COF and cited pygeomag revision both return Git blob
+  098c579de9fd9bc9daae2811ae1d020194237815 and matching base64 content metadata.
+  No claim of byte identity to the original NOAA distribution; no coefficient bytes changed.

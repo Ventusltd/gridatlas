@@ -132,6 +132,7 @@ jobs:
           node tools/proofs/202612040110-orient17b.proof.mjs
           node tools/proofs/202612040125-orient17a.proof.mjs
           node tools/proofs/202612040126-orient17a.proof.mjs
+          node tools/proofs/202612040127-orient17a.proof.mjs
           node --check atlas/modules/202612040126-orient17a-compass.js
           node --check atlas/modules/202612040125-orient17a-compass.js
           node tools/satnav/orientation/orient17a-v9214-compass.test.mjs
@@ -160,7 +161,7 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/vedic-topology.json" 'https://raw.githubusercontent.com/Ventusltd/neural-link-between-agents/62b7eac15510397c2f1e4f79da3981fe82de68a9/SESSIONS/2026-12-02-SATNAV-ORIENT-20/FIXTURES/vedic-e02-osm-oxford/contents/topology.json'
           node tools/satnav/regional/vedic-snapshot-provider-v9214.test.mjs "$RUNNER_TEMP/vedic-topology.json"
-      - name: Actual V9.215 composed map with boundary sensors
+      - name: Actual V9.216 composed map with boundary sensors
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
         run: |
@@ -168,7 +169,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040045/
-          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9215-browser.py
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9216-browser.py
 
   orient17-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
