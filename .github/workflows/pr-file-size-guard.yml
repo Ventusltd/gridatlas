@@ -128,6 +128,7 @@ jobs:
         run: |
           node tools/proofs/202612032137-orient17a.proof.mjs
           node tools/satnav/orientation/orient17a-navigation.test.mjs
+          node tools/satnav/walk/orient17a-continuity.test.mjs
           node --check atlas/modules/202612032137-orient17a-camera.js
           node --check atlas/modules/202612032137-orient17a-compass.js
           node --check atlas/modules/202612032137-orient17a-walk.js
