@@ -167,7 +167,8 @@ jobs:
         if: github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218'
         env:
           KUIPER_BROWSER: ${{ matrix.browser }}
-        run: "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-r07-dock-lifecycle-browser.py
+        run: |
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper-r07-dock-lifecycle-browser.py
       - name: Verified original snapshot provider integration
         run: |
           curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/vedic-topology.json" 'https://raw.githubusercontent.com/Ventusltd/neural-link-between-agents/62b7eac15510397c2f1e4f79da3981fe82de68a9/SESSIONS/2026-12-02-SATNAV-ORIENT-20/FIXTURES/vedic-e02-osm-oxford/contents/topology.json'
