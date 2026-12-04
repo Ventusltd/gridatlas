@@ -173,6 +173,12 @@ jobs:
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
         run: |
           "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/g203-swarm-05-offline-browser.py
+      - name: KUIPER-30 minimal offline navigation differential (diagnostic, original gate retained)
+        if: startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')
+        env:
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+        run: |
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/kuiper30/offline-minimal-browser.py
       - name: CIA-001 exact composition and GPS callback regression
         if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-stability' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc' || startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')))
         run: |
