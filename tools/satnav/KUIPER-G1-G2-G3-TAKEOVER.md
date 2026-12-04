@@ -21,3 +21,38 @@ Exact rollback after release: node tools/release/rollback-generation.mjs --relea
 
 ## Integration boundary
 Additive successor files only; candidate manifest/cartridge pins deliberately unchanged. Integration requires new generation and full automated mobile Chromium/WebKit evidence. Test execution UNVERIFIED at commit time. No location logs.
+
+## Observed local evidence
+Node v22.16.0; local network DNS blocked raw.githubusercontent.com, so reconstructed the four exact track files from connector bytes and verified Git blob hashes against GitHub: e276d7ee32243b731eb4db1cdaf2f720da4c9dbc (baseline), 4eefdec441c948c8c523f84dba0ce95a394ef1ad (policy), 17903b0e2afab8f01beb156f0882c6169d4cd171 (recorder), 9edac6123010369e8fe65680dcd26b6c0d7cf59e (test). Imported exact distanceKm and fixQuality function excerpts from the pinned sources (not entire dependency files).
+- KUIPER_BASELINE=1 node --test tools/satnav/track/recorder-motion.test.mjs: exit 1, tests 6, pass 0, fail 6.
+- node --test tools/satnav/track/recorder-motion.test.mjs: exit 0, tests 6, pass 6, fail 0.
+- Node helper tests: node --test --test-name-pattern='selected secondary uses|stale or missing|existing destination' tools/satnav/guidance/selected-secondary.test.mjs: exit 0, tests 3, pass 3, fail 0. Exact blob hashes 6eaa202be63152aca428aa9489def158dd5f177c and c2f4a708c7916fb195863145a9aeaccd52240ff4.
+- Actual baseline camera blob efe44f9cdfa399cf241056a3a160afc3c3bf21f9: direct button and canonical transfer regex false/false. Successor camera blob 15c3351be69c4fa30da60f8071791bb6773f4001: true/true; source assertions executed against connector content, not browser.
+- Full repository Node suite, real DOM click, integrated mobile browser, physical sensors and dry-run release execution: UNVERIFIED.
+- Optional selected-secondary helper is imported only on click, inside try/catch; failure does not prevent GPS startup.
+
+## Exact call-site changes (successor files)
+```diff
+--- atlas/modules/202612041613-satnav-field-survey.js
++++ atlas/modules/kuiper-g1-field-survey.js
+@@ -12,2 +12,2 @@
+-      const { createFieldSurvey } = await import(new URL('tools/satnav/survey/model.mjs', root));
++      const { createFieldSurvey } = await import(new URL('tools/satnav/survey/model-motion.mjs', root));
+       const survey = createFieldSurvey({ fixQuality: api.fixQuality, distanceKm: api.distanceKm });
+--- atlas/modules/202612041613-kuiper-r02-camera.js
++++ atlas/modules/kuiper-g2-r02-camera.js
+@@ -571,1 +571,11 @@
+-    actions.append(button('Ventus Grid Engine', async () => {
++    actions.append(button('Use selected substation as destination', async () => {
++      try {
++        const { transferSelectedSecondary } = await import(new URL('tools/satnav/guidance/selected-secondary.mjs', root));
++        if (!current()) return;
++        const result = transferSelectedSecondary({current,selectedOrigin,site,
++          transfer: handle => panel.satnavSurvey.transferSearchDestination(handle)});
++        if (!result.ok) output.textContent = result.reason;
++      } catch {
++        if (current()) output.textContent = 'Selected asset destination unavailable; try again';
++      }
++    }), button('Ventus Grid Engine', async () => {
+```
+See added files for complete test contents and implementation. Existing historical files are not replaced.
