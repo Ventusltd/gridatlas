@@ -47,8 +47,10 @@ export function createWaypointGuidance(maths, compass) {
     }
   }
 
+  function resetEvidence() { proximity.reset(); }
+
   function suspend(now = Date.now()) {
-    proximity.reset();
+    resetEvidence();
     notBefore = Math.max(notBefore, now);
   }
 
@@ -123,5 +125,5 @@ export function createWaypointGuidance(maths, compass) {
     };
   }
 
-  return {setRoute, locate, suspend};
+  return {setRoute, locate, suspend, resetEvidence};
 }
