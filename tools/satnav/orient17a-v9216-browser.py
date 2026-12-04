@@ -1,4 +1,4 @@
-"""V9.216 composed application acceptance: simulated acquisition, not device evidence."""
+"""Numbered composed application acceptance: simulated acquisition, not device evidence."""
 import os
 import subprocess
 from pathlib import Path
@@ -96,11 +96,53 @@ with sync_playwright() as p:
             page.wait_for_timeout(30)
             emit_heading(0)
             expect(arrow).to_be_visible()
-            # Map rotation is not handset rotation.
-            before=arrow.get_attribute('style')
-            page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:90})")
+            # Map rotation is not handset rotation. Measure sensor age across
+            # the real MapLibre operation: a slow CI frame may legitimately
+            # exceed the existing 3 s compass or 10 s GPS validity window.
+            # First compare synchronous states; then require the same bearing
+            # with fresh observations while the map remains rotated.
+            rotation = page.evaluate("""p=>{
+              const panel=document.querySelector('#satnav-compact'),map=panel.satnavSurvey.getMap();
+              const arrow=document.querySelector('#orient17a-arrow');
+              const snapshot=()=>({now:Date.now(),fix:panel.satnavSurvey.getFix(),
+                target:panel.satnavOrientationTarget,
+                frame:window.screen.orientation?.angle??window.orientation??0,
+                bearing:map.getBearing(),hidden:arrow.hasAttribute('hidden'),
+                transform:arrow.style.transform,
+                reading:document.querySelector('#field-compass-reading').textContent,
+                reason:document.querySelector('#orient17a-reason').textContent});
+              function sample(){
+                const e=new Event('deviceorientation');
+                Object.defineProperties(e,{webkitCompassHeading:{value:0},
+                  webkitCompassAccuracy:{value:3},beta:{value:0},gamma:{value:0}});
+                const stamp=Math.floor(e.timeStamp>1e12?e.timeStamp:performance.timeOrigin+e.timeStamp);
+                window.dispatchEvent(e);return stamp;
+              }
+              window.__lineGpsTest.emit(p,3);
+              const stamp=sample(),before=snapshot();
+              map.jumpTo({bearing:90});
+              window.dispatchEvent(new Event('deviceorientation'));
+              const after=snapshot();
+              return {stamp,before,after,elapsed:after.now-before.now};
+            }""",start)
+            print('ORIENT17A map rotation diagnostic:',rotation,flush=True)
+            a,b=rotation['before'],rotation['after']
+            assert not a['hidden'],rotation
+            assert abs((b['bearing']-90+180)%360-180)<.01,rotation
+            assert a['frame']==b['frame'],rotation
+            assert a['target']==b['target'],rotation
+            if b['now']-rotation['stamp']<=3000 and b['fix'] is not None and b['now']-b['fix']['timestampMs']<=10000:
+                assert not b['hidden'] and a['transform']==b['transform'],rotation
+            else:
+                assert b['hidden'],rotation
+            page.wait_for_timeout(30)
+            page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
+            page.wait_for_timeout(30)
+            emit_heading(0)
             expect(arrow).to_be_visible()
-            assert arrow.get_attribute('style')==before
+            after_deg=page.evaluate("""()=>Number(document.querySelector('#orient17a-arrow').style.transform.match(/rotate\\(([-.\\d]+)deg\\)/)[1])""")
+            assert abs(after_deg)<5,(rotation,after_deg)
+            assert abs((page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getBearing()")-90+180)%360-180)<.01
             page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
             page.evaluate("p=>window.__lineGpsTest.emit(p,75)",start)
             expect(arrow).to_be_hidden()
@@ -140,5 +182,5 @@ with sync_playwright() as p:
             expect(card).to_be_hidden()
             assert page.evaluate("window.__lineGpsTest.records.stops")==[1]
             page.screenshot(path=f"orient17a-v9216-{os.environ['ORIENT_BROWSER']}-{width}x{height}.png")
-            print('V9.216 composed acquisition checkpoint PASS',os.environ['ORIENT_BROWSER'],width,height,flush=True)
+            print('Composed acquisition checkpoint PASS',generation,os.environ['ORIENT_BROWSER'],width,height,flush=True)
     browser.close()
