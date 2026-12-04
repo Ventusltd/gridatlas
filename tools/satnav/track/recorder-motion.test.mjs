@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { distanceKm } from '../vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/vendor/grid-distance-maths/src/geodesy.mjs';
+import { fixQuality } from '../vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/nav/compass.mjs';
+const {createTrackRecorder}=await import(process.env.KUIPER_BASELINE==='1'?'./recorder.mjs':'./recorder-motion.mjs');
+const fix=(m,t,accuracyM=3)=>({longitude:m/111319.49079327357,latitude:0,accuracyM,timestampMs:t});
+const setup=(mode='walking')=>{const r=createTrackRecorder({fixQuality,distanceKm,mode});r.start();return r;};
+const feed=(r,m,t,a)=>r.ingest(fix(m,t,a),t);
+test('stationary fixes do not create points or distance',()=>{const r=setup();feed(r,0,1000);for(let i=1;i<=20;i++)assert.equal(feed(r,i%2?4:-4,1000+i*1000).reason,'stationary');assert.equal(r.snapshot().pointCount,1);});
+test('isolated teleport rejected, return does not add a false leg',()=>{const r=setup();feed(r,0,1000);assert.equal(feed(r,400,2000).reason,'teleport');assert.equal(feed(r,1,3000).reason,'stationary');assert.equal(r.snapshot().pointCount,1);});
+test('slow progress accumulates against anchor, not last jitter sample',()=>{const r=setup();feed(r,0,1000);feed(r,2,2000);feed(r,4,3000);feed(r,6,4000);const next=feed(r,8,5000);assert.ok(next.accepted&&Math.abs(next.distanceM-8)<0.01);assert.equal(r.snapshot().pointCount,2);});
+test('signal gap uses last plausible observation, not stationary anchor',()=>{const r=setup();feed(r,0,1000);for(let i=1;i<=12;i++)feed(r,0,1000+i*1000);feed(r,8,15000);assert.equal(r.snapshot().segments.length,1);const next=feed(r,400,26000);assert.equal(next.distanceM,0);assert.equal(r.snapshot().segments.length,2);});
+test('driving ceiling differs from walking',()=>{const w=setup(),d=setup('driving');feed(w,0,1000);feed(d,0,1000);assert.equal(feed(w,30,2000).reason,'teleport');assert.equal(feed(d,30,2000).accepted,true);});
+test('pause and poor accuracy split, duplicates never advance',()=>{const r=setup();feed(r,0,1000);assert.equal(feed(r,0,1000).reason,'nonmonotonic');r.pause();r.resume();assert.equal(feed(r,200,2000).distanceM,0);assert.equal(feed(r,201,3000,31).reason,'poor');assert.equal(feed(r,300,4000).distanceM,0);assert.equal(r.snapshot().segments.length,3);});
