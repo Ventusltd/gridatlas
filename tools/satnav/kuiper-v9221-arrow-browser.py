@@ -81,8 +81,17 @@ def run_context(browser, width, height):
                     return i
             return None
 
+        def state():
+            return page.evaluate("""()=>{const p=document.querySelector('#satnav-compact'),q=s=>document.querySelector(s);
+              return {now:Date.now(),mono:performance.now(),fix:p.satnavSurvey.getFix(),target:p.satnavOrientationTarget,bearing:p.satnavSurvey.getMap().getBearing(),
+                frame:window.screen.orientation?.angle??window.orientation??0,arrowHidden:q('#orient17a-arrow').hasAttribute('hidden'),cardHidden:q('#orient17a-direction').hidden,
+                transform:q('#orient17a-arrow').style.transform,label:q('#orient17a-label').textContent,reason:q('#orient17a-reason').textContent,
+                reading:q('#field-compass-reading').textContent,compass:q('#field-compass-toggle').getAttribute('aria-pressed'),tracking:p.satnavSurvey.isTracking()}}""")
+
         def check(name, cond, detail=None):
             log['checks'].append(name)
+            if not cond:
+                print('KUIPER V9.221 failure state', log['viewport'], name, json.dumps(state()), flush=True)
             assert cond, (log['viewport'], name, detail)
 
         fix()
@@ -156,7 +165,8 @@ def run_context(browser, width, height):
         page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:120})")
         heading(0)
         page.wait_for_timeout(60)
-        check('map bearing does not change the arrow', abs(norm(page.evaluate(ROT) - base)) < 2)
+        rotated = page.evaluate(ROT)
+        check('map bearing does not change the arrow', rotated is not None and abs(norm(rotated - base)) < 2, (base, rotated))
         page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
 
         # 5. Heading expiry while GPS remains: arrow hidden, distance retained.
