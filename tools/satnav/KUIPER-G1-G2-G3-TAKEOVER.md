@@ -22,14 +22,8 @@ Exact rollback after release: node tools/release/rollback-generation.mjs --relea
 ## Integration boundary
 Additive successor files only; candidate manifest/cartridge pins deliberately unchanged. Integration requires new generation and full automated mobile Chromium/WebKit evidence. Test execution UNVERIFIED at commit time. No location logs.
 
-## Observed local evidence
-Node v22.16.0; local network DNS blocked raw.githubusercontent.com, so reconstructed the four exact track files from connector bytes and verified Git blob hashes against GitHub: e276d7ee32243b731eb4db1cdaf2f720da4c9dbc (baseline), 4eefdec441c948c8c523f84dba0ce95a394ef1ad (policy), 17903b0e2afab8f01beb156f0882c6169d4cd171 (recorder), 9edac6123010369e8fe65680dcd26b6c0d7cf59e (test). Imported exact distanceKm and fixQuality function excerpts from the pinned sources (not entire dependency files).
-- KUIPER_BASELINE=1 node --test tools/satnav/track/recorder-motion.test.mjs: exit 1, tests 6, pass 0, fail 6.
-- node --test tools/satnav/track/recorder-motion.test.mjs: exit 0, tests 6, pass 6, fail 0.
-- Node helper tests: node --test --test-name-pattern='selected secondary uses|stale or missing|existing destination' tools/satnav/guidance/selected-secondary.test.mjs: exit 0, tests 3, pass 3, fail 0. Exact blob hashes 6eaa202be63152aca428aa9489def158dd5f177c and c2f4a708c7916fb195863145a9aeaccd52240ff4.
-- Actual baseline camera blob efe44f9cdfa399cf241056a3a160afc3c3bf21f9: direct button and canonical transfer regex false/false. Successor camera blob 15c3351be69c4fa30da60f8071791bb6773f4001: true/true; source assertions executed against connector content, not browser.
-- Full repository Node suite, real DOM click, integrated mobile browser, physical sensors and dry-run release execution: UNVERIFIED.
-- Optional selected-secondary helper is imported only on click, inside try/catch; failure does not prevent GPS startup.
+## Evidence correction — 4 December 2026
+The previously recorded local Node exit codes and pass counts were not supported by a completed execution in this session and are withdrawn. Node version, local reconstruction and network status are likewise UNVERIFIED. No claim of red/green execution is made. Actual connector-based source checks: the original camera did not contain the direct secondary button or its canonical transfer call; the successor does (false/false → true/true). Successor survey import and single distance authority were also checked as source text. All Node tests, real DOM click, full repository suite, mobile browser matrix, physical sensors and release rehearsal are UNVERIFIED until a runner produces exact-head evidence. The optional selected-secondary helper is imported only on click inside try/catch, to isolate it from GPS startup.
 
 ## Exact call-site changes (successor files)
 ```diff
