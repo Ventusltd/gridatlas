@@ -36,7 +36,33 @@ with sync_playwright() as p:
             expect(page.locator('#field-compass-toggle')).to_have_attribute('aria-pressed','true')
             page.wait_for_timeout(100)
             page.evaluate("p=>window.__lineGpsTest.emit(p,3)",start)
-            page.evaluate("""()=>{const e=new Event('deviceorientation');Object.defineProperties(e,{webkitCompassHeading:{value:90},webkitCompassAccuracy:{value:3},beta:{value:0},gamma:{value:0}});window.dispatchEvent(e);}""")
+            # Capture the original event and synchronously observe the application.
+            # The independent reference evaluation uses the same input but does not
+            # mutate the application's clock, filter, or acquisition state.
+            diagnostic = page.evaluate("""async()=>{
+              const root=new URL('../../../',location.href);
+              const {eligibleObservation,createReference}=await import(new URL('tools/satnav/orientation/orient17a-v9212-heading.mjs',root));
+              const {geometry,relativeGuidance}=await import(new URL('tools/satnav/orientation/orient17a-v9212-navigation.mjs',root));
+              const panel=document.querySelector('#satnav-compact');
+              const e=new Event('deviceorientation');
+              Object.defineProperties(e,{webkitCompassHeading:{value:90},webkitCompassAccuracy:{value:3},beta:{value:0},gamma:{value:0}});
+              const before=Date.now(),origin=performance.timeOrigin,stamp=e.timeStamp;
+              const frame=window.screen.orientation?.angle??window.orientation??0;
+              window.dispatchEvent(e);
+              const after=Date.now(),epoch=stamp>1e12?stamp:origin+stamp;
+              const fix=panel.satnavSurvey.getFix(),target=panel.satnavOrientationTarget;
+              const observation=eligibleObservation(e,frame,Math.floor(epoch));
+              const reference=createReference().resolve(observation,fix,after);
+              const metrics=geometry(fix,target,after);
+              return {before,after,origin,stamp,epoch,frame,clockDeltaMs:epoch-before,
+                fix,target,observation,reference,metrics,independentGuide:relativeGuidance(metrics,reference,after),
+                app:{reading:document.querySelector('#field-compass-reading').textContent,
+                  reason:document.querySelector('#orient17a-reason').textContent,
+                  arrowHidden:document.querySelector('#orient17a-arrow').hasAttribute('hidden'),
+                  cardHidden:document.querySelector('#orient17a-direction').hidden,
+                  visibility:document.visibilityState,secureContext:window.isSecureContext}};
+            }""")
+            print('ORIENT17A first acquisition diagnostic:',diagnostic,flush=True)
             expect(arrow).to_be_visible()
             # Empty events must not erase a valid reading or refresh its age.
             for _ in range(3):
