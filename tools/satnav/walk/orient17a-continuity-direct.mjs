@@ -37,7 +37,7 @@ export function createDirectWalk(maths, compass) {
   function locate(fix, now = Date.now()) {
     if (!targets.length) return {status:'choose'};
     const quality = compass.fixQuality(fix, now);
-    if (quality !== 'usable' || !fix || fix.accuracyM<=0 || fix.timestampMs<notBefore) {proximity.reset();ordered.suspend(Number.isFinite(now) ? now : Date.now());return {status:'waiting',quality};}
+    if (quality !== 'usable' || !fix || fix.accuracyM<=0 || fix.timestampMs<notBefore) {proximity.reset();ordered.resetEvidence();return {status:'waiting',quality};}
     if (targets.length > 1) {
       return ordered.locate(fix,now);
     }
