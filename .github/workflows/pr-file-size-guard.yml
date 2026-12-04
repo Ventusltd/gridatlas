@@ -128,6 +128,11 @@ jobs:
         run: |
           node tools/proofs/202612032137-orient17a.proof.mjs
           node tools/proofs/202612040045-orient17a.proof.mjs
+          node tools/proofs/202612040055-orient17a.proof.mjs
+          node --test tools/satnav/orientation/orient17a-v9212.test.mjs
+          node --check atlas/modules/202612040055-orient17a-camera.js
+          node --check atlas/modules/202612040055-orient17a-compass.js
+          node --check atlas/modules/202612040055-orient17a-walk.js
           node --test tools/satnav/orientation/wmm2025.test.mjs tools/satnav/orientation/orient17a-v9211-heading.test.mjs
           node tools/satnav/orientation/orient17a-navigation.test.mjs
           node tools/satnav/walk/orient17a-continuity.test.mjs
@@ -151,7 +156,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612040045/
-          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9211-browser.py
+          "$RUNNER_TEMP/orient17a/bin/python" tools/satnav/orient17a-v9212-browser.py
 
   orient17-browser:
     if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
