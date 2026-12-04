@@ -8,6 +8,7 @@
 //   node orient17a-guidance-acceptance.mjs --target <repo root>
 //
 // Exports run(targetDir) -> { cases:[{id,pass,expected,actual,note}], pass, fail }.
+import { resolveModules } from './orient17a-generation.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve as resolvePath } from 'node:path';
@@ -49,13 +50,14 @@ const TARGET = destination([ORIGIN.longitude, ORIGIN.latitude], 30, 200);
 async function load(targetDir) {
   const dir = join(targetDir, 'tools/satnav/orientation');
   const imp = f => import(pathToFileURL(join(dir, f)).href);
-  const nav = await imp('orient17a-navigation.mjs');
+  const gen = resolveModules(targetDir);
+  const nav = await import(pathToFileURL(join(targetDir, gen.navigation)).href);
   let toTrue, eligible = null, source;
-  if (existsSync(join(dir, 'orient17a-v9211-heading.mjs'))) {
-    const h = await imp('orient17a-v9211-heading.mjs');
+  if (gen.heading) {
+    const h = await import(pathToFileURL(join(targetDir, gen.heading)).href);
     toTrue = (o, f, now) => h.createReference().resolve(o, f, now); // fresh reference per call: no cache leakage
     eligible = (e, frame, t) => h.eligibleObservation(e, frame, t);
-    source = 'orient17a-v9211-heading.mjs createReference().resolve';
+    source = gen.heading + ' createReference().resolve';
   } else {
     const w = await imp('orient17a-reference-wmm.mjs');
     toTrue = (o, f, now) => w.trueHeadingFromObservation(o, f, now);

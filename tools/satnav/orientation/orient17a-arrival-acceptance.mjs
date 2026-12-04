@@ -18,6 +18,7 @@
 // timestamped before the resume instant; restart returns to waypoint 0.
 //
 // node tools/satnav/orientation/orient17a-arrival-acceptance.mjs --target <dir>
+import { resolveModules } from './orient17a-generation.mjs';
 import { resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -176,8 +177,8 @@ export async function run(targetDir) {
   const dir = resolve(targetDir);
   const imp = p => import(pathToFileURL(resolve(dir, p)).href);
   const [walkMod, nav, maths, compass] = await Promise.all([
-    imp('tools/satnav/walk/orient17a-continuity-direct.mjs'),
-    imp('tools/satnav/orientation/orient17a-navigation.mjs'),
+    imp(resolveModules(targetDir).direct),
+    imp(resolveModules(targetDir).navigation),
     imp(`${VENDOR}/vendor/grid-distance-maths/src/geodesy.mjs`),
     imp(`${VENDOR}/nav/compass.mjs`),
   ]);

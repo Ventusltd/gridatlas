@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { resolveModules } from './orient17a-generation.mjs';
 import { CASES, toEvent, wrapDiff } from './orient17a-acceptance-fixtures.mjs';
 
 const TOL = 1e-6, T0 = Date.UTC(2026, 11, 4, 12);
@@ -14,9 +15,9 @@ const mod = (dir, f) => import(pathToFileURL(join(dir, 'tools/satnav/orientation
 
 export async function run(targetDir) {
   const { deviceHeading } = await mod(targetDir, 'heading.mjs');
-  const hasV9211 = existsSync(join(targetDir, 'tools/satnav/orientation/orient17a-v9211-heading.mjs'));
+  const gen = resolveModules(targetDir), hasV9211 = !!gen.heading;
   const runtime = hasV9211
-    ? (await mod(targetDir, 'orient17a-v9211-heading.mjs')).eligibleObservation
+    ? (await import(pathToFileURL(join(targetDir, gen.heading)).href)).eligibleObservation
     : (ev, a) => deviceHeading(ev, a);
   const cases = [];
   let rawUnsafe = 0;
@@ -34,7 +35,7 @@ export async function run(targetDir) {
   cases.push({ id: 'pose/info-raw-heading-mjs-unsafe-count', pass: true, expected: 'informational', actual: rawUnsafe,
     note: hasV9211 ? 'heading.mjs alone emits these; V9.211 eligibleObservation gates them' : 'runtime path is heading.mjs' });
   const fail = cases.filter(c => !c.pass).length;
-  return { cases, pass: cases.length - fail, fail, source: hasV9211 ? 'orient17a-v9211-heading.mjs' : 'heading.mjs' };
+  return { cases, pass: cases.length - fail, fail, source: hasV9211 ? gen.heading : 'heading.mjs' };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

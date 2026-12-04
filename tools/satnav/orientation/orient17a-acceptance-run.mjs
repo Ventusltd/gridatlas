@@ -23,5 +23,7 @@ for (const s of suites) {
   console.log(`${r.fail ? 'FAIL' : 'PASS'} ${s} ${r.pass}/${r.pass + r.fail}`);
   pass += r.pass; fail += r.fail;
 }
+const { resolveModules } = await import(pathToFileURL(here('./orient17a-generation.mjs')).href);
+console.log(`modules ${JSON.stringify(resolveModules(target))}`);
 console.log(`acceptance target=${target} suites=${ran}/${suites.length} pass=${pass} fail=${fail}`);
 process.exit(fail || ran !== suites.length ? 1 : 0);
