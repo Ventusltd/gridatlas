@@ -175,7 +175,7 @@ def run_context(browser, width, height):
         fix(); settle(0, 3)
         rotated = page.evaluate(ROT)
         check('map bearing does not change the arrow', rotated is not None and abs(norm(rotated - base)) < 2, (base, rotated))
-        page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
+        page.evaluate("()=>{document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0});}")  # return nothing (Map serialisation stalls > 10 s)
 
         # 5. Heading expiry while GPS remains: arrow hidden, distance retained.
         fix(); settle(0, 2)

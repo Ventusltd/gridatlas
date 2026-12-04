@@ -255,7 +255,11 @@ def run_context(browser, width, height):
             # The user control (Field survey > Close perimeter) calls setClosedLoop(true) and is
             # the walk cartridge's source of truth for the return leg.
             page.locator('#satnav-survey > summary').click()
-            page.locator('#satnav-survey [data-loop]').click()
+            if generation >= '202612041435':
+                # V9.222: the camera's closed loop is authoritative; walk and control must follow the API.
+                check('loop: walk follows setClosedLoop(true)', log['setClosedLoop_api_reflected_in_walk'], text())
+            else:
+                page.locator('#satnav-survey [data-loop]').click()
             expect(page.locator('#satnav-survey [data-loop]')).to_have_attribute('aria-pressed', 'true')
             emit(offset(START, 5, 0))
             wait_text('Waypoint 1 of 3')
