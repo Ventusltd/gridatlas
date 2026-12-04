@@ -1,12 +1,17 @@
 """V9.216 composed application acceptance: simulated acquisition, not device evidence."""
 import os
+import subprocess
 from pathlib import Path
 from runpy import run_path
 from playwright.sync_api import expect,sync_playwright
 gps=run_path(str(Path(__file__).with_name('compact-browser.py')))['GPS_SPY']
 start=[-.12,51.5]
 target=[-.12,51.501]
-site='http://127.0.0.1:8873/atlas/v/202612040127/'
+# V9.216 diagnostic harness retained; default now tests numbered V9.217.
+generation=os.environ.get('ORIENT_GENERATION','202612040240')
+if generation=='202612040240':
+    subprocess.run(['node','tools/proofs/202612040240-orient17a.proof.mjs'],check=True)
+site=f'http://127.0.0.1:8873/atlas/v/{generation}/'
 with sync_playwright() as p:
     browser=getattr(p,os.environ['ORIENT_BROWSER']).launch()
     for width,height in [(390,844),(844,390),(1366,768),(1920,1080)]:
@@ -64,6 +69,7 @@ with sync_playwright() as p:
             }""")
             print('ORIENT17A first acquisition diagnostic:',diagnostic,flush=True)
             expect(arrow).to_be_visible()
+            assert not diagnostic['app']['arrowHidden'], diagnostic
             # Empty events must not erase a valid reading or refresh its age.
             for _ in range(3):
                 page.evaluate("()=>window.dispatchEvent(new Event('deviceorientation'))")
