@@ -162,9 +162,14 @@ def run_context(browser, width, height):
         # 4. Map rotation is not device rotation: the arrow must not rotate twice.
         fix(); settle(0, 3)
         base = page.evaluate(ROT)
-        page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:120})")
-        heading(0)
-        page.wait_for_timeout(60)
+        stall = page.evaluate("""async()=>{const m=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+          const t0=performance.now();m.jumpTo({bearing:120});
+          await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};m.once('idle',fin);setTimeout(fin,20000);});
+          return performance.now()-t0;}""")
+        log['map_rotation_settle_ms'] = round(stall)
+        # A rotated software-GL re-render can outlast the 3 s / 10 s validity windows in CI;
+        # that legitimately expires the inputs. Require the same arrow from FRESH inputs on the rotated map.
+        fix(); settle(0, 3)
         rotated = page.evaluate(ROT)
         check('map bearing does not change the arrow', rotated is not None and abs(norm(rotated - base)) < 2, (base, rotated))
         page.evaluate("()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().jumpTo({bearing:0})")
