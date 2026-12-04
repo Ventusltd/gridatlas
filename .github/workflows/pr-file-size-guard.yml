@@ -494,6 +494,54 @@ jobs:
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/$R05_GENERATION/
           "$RUNNER_TEMP/r05/bin/python" tools/satnav/kuiper-r05-v9217-soak.py
 
+  # CLAUDE OPUS-3, owner directive items 14-15: extended mobile-emulation soak on V9.223.
+  # Runs on its own head branch only. Phone-sized touch context, one job per engine. The
+  # 6000 s job is the evidence; the 300 s job only checks that the harness works.
+  # Growth gate: a metric fails only if its slope after warm-up exceeds the budget AND the
+  # median of the last third of samples exceeds the first third by more than the budget over
+  # the time between them. Budget = the metric's own post-warm-up median doubling in 8 h,
+  # i.e. one continuous field day. Below that rate the page ends a working day with less
+  # than twice its steady working set. Single-lap GC and tile-cache noise is excluded by the
+  # 15 min warm-up and the two-condition rule. This is a development gate, not a claim about
+  # iPhone memory capacity.
+  opus3-mobile-extended-soak:
+    if: github.event.pull_request.head.ref == 'engineering/claude-opus3-v9223-stability'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 135
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        duration: ['300', '6000']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact candidate
+        run: |
+          node tools/proofs/202612041613-v9223.proof.mjs
+          python3 -m py_compile tools/satnav/kuiper-opus3-mobile-extended-soak.py
+      - name: Install existing pinned browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/o3"
+          "$RUNNER_TEMP/o3/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/o3/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Extended mobile-emulation soak (V9.223)
+        env:
+          SOAK_BROWSER: ${{ matrix.browser }}
+          SOAK_GENERATION: '202612041613'
+          SOAK_DURATION_SECONDS: ${{ matrix.duration }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/o3-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/$SOAK_GENERATION/
+          "$RUNNER_TEMP/o3/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py
+
   g203-soak:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04
