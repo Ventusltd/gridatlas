@@ -130,8 +130,13 @@ with sync_playwright() as p:
             assert not a['hidden'],rotation
             assert abs((b['bearing']-90+180)%360-180)<.01,rotation
             assert a['frame']==b['frame'],rotation
-            assert a['target']==b['target'],rotation
-            if b['now']-rotation['stamp']<=3000 and b['fix'] is not None and b['now']-b['fix']['timestampMs']<=10000:
+            assert a['fix'] is not None and a['target'] is not None,rotation
+            gps_fresh=0<=b['now']-a['fix']['timestampMs']<=10000
+            heading_fresh=0<=b['now']-rotation['stamp']<=3000
+            if gps_fresh:
+                # A fresh GPS fix must not disappear because the map rotates.
+                assert b['fix']==a['fix'] and b['target']==a['target'],rotation
+            if gps_fresh and heading_fresh:
                 assert not b['hidden'] and a['transform']==b['transform'],rotation
             else:
                 assert b['hidden'],rotation
