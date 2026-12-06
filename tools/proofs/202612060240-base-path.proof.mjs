@@ -59,4 +59,4 @@ assert.equal(live.composition_version, 'v9.197');
 const t = spawnSync(process.execPath, ['--test', 'tools/custom-domain/base-path.test.mjs'], {encoding: 'utf8'});
 assert.equal(t.status, 0, t.stdout + t.stderr);
 const pass = /# pass (\d+)/.exec(t.stdout)?.[1];
-console.log('Base-path preview ' + gen + ': ' + a.cartridges.length + ' cartridges hash-verified (' + (a.cartridges.length - 1) + ' live, 1 added); base-path suite ' + pass + ' pass; V9.197 production unchanged.');
+console.log('Base-path preview ' + gen + ': ' + a.cartridges.length + ' cartridges hash-verified (' + (a.cartridges.length - 1) + ' live, 1 added); base-path suite ' + pass + ' pass; ' + (promoted ? 'promoted as live generation ' + live.generation + '.' : 'V9.197 production unchanged.'));
