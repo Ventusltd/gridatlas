@@ -17,9 +17,9 @@ assert.deepEqual(m.shell,old.shell);
 assert.deepEqual(read(route+'/index.html'),read('atlas/v/202612012118/index.html'));
 const pointer=read('atlas/current.json');
 /* Production when this preview was cut: the V9.197 pointer blob. Production has since moved, each time with its own
-   proofs: 202612061623 (base-path, #172) and 202612062305 (V9.216 plus base-path plus Drone View, which carries this
-   preview's descendants byte for byte; tools/proofs/202612062305-v9216-base-path-drone-view.proof.mjs). */
-if(!['202612061623','202612062305'].includes(JSON.parse(pointer).generation))assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
+   proofs: 202612061623 (base-path, #172) and 202612062335 (V9.216 plus base-path, Drone View and sheet-above-dock, which carries this
+   preview's descendants byte for byte; tools/proofs/202612062335-sheet-above-dock.proof.mjs). */
+if(!['202612061623','202612062335'].includes(JSON.parse(pointer).generation))assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
 assert.deepEqual(m.cartridge_order,old.cartridge_order.filter(id=>id!=='satnav-field-layers'));
 assert.equal(m.cartridges.length,17);
 assert.equal(new Set(m.cartridges.map(c=>c.id)).size,17);
