@@ -449,7 +449,7 @@ jobs:
 
 
   kuiper-r05-stability:
-    if: (github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc')
+    if: ((github.event.pull_request.head.ref == 'integration/kuiper-cia-001-v9218' || github.event.pull_request.head.ref == 'integration/kuiper-r03-staged-v9219' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc')) || github.event.pull_request.head.ref == 'engineering/pilotnav-v9224'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -486,7 +486,7 @@ jobs:
           G203_BROWSER: ${{ matrix.browser }}
           G203_UKPN: ${{ matrix.ukpn }}
           R05_DURATION_SECONDS: '1800'
-          R05_GENERATION: ${{ github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc' && '202612041613' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' && '202612041435' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival') && '202612041230' || '202612041046' }}
+          R05_GENERATION: ${{ github.event.pull_request.head.ref == 'engineering/pilotnav-v9224' && '202612060150' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9223-rc' && '202612041613' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9222-runtime' && '202612041435' || (github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-r01' || github.event.pull_request.head.ref == 'engineering/claude-kuiper-v9221-arrival') && '202612041230' || '202612041046' }}
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/r05-server.log" 2>&1 &
           server_pid=$!
@@ -1063,6 +1063,108 @@ jobs:
             ${{ runner.temp }}/gridatlas-gj03-browser-*/
             ${{ runner.temp }}/gridatlas-vicinity-*/
           retention-days: 14
+
+  # PILOTNAV V9.224 (GANTRY-91): Pilot + Navigation development preview over V9.223 (08f11b2). Head branch only.
+  # Exact-head evidence per #167: inherited V9.223 browser checks run on the V9.224 route; each new defect test is
+  # reproduced on V9.223 first; WebKit uses Playwright 1.64.0 (WebKit r2370), per the #167 classification of the
+  # inherited emulated-offline reload error as a WebKit r2359 defect. Tests owned by other workstreams are fetched
+  # read-only at their pinned SHAs, not committed here. No new workflow file; production untouched.
+  pilotnav-v9224-browser:
+    if: github.event.pull_request.head.ref == 'engineering/pilotnav-v9224'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PILOTNAV_G: '202612060150'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact head, V9.224 proofs, scope gates and node tests
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          actual=$(git rev-parse HEAD); echo "PILOTNAV exact head: $actual"; test "$actual" = "$EXPECTED_HEAD"
+          node tools/proofs/202612041613-v9223.proof.mjs
+          node tools/proofs/202612041613-preview.proof.mjs
+          node "tools/proofs/$PILOTNAV_G-v9224.proof.mjs"
+          node "tools/proofs/$PILOTNAV_G-preview.proof.mjs"
+          for f in atlas/modules/$PILOTNAV_G-*.js; do node --check "$f"; done
+          node --test tools/pilotnav/*.test.mjs
+          node tools/satnav/gps/kuiper-v9222-admission.test.mjs
+          OPUS2_GENERATION=202612041613 node tools/satnav/gps/opus2-v9222-post-resume-admission.test.mjs
+          node tools/satnav/kuiper-ukpn-retry.test.mjs
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout > "$RUNNER_TEMP/state"
+          diff -u STATE.md "$RUNNER_TEMP/state"
+          test "$(git hash-object atlas/current.json)" = 7b4174dfeafaa7cd80df215e070a77deee7a1e1a
+          # Read-only inputs from other workstreams, pinned: #165 audit test (8931ca9a) and #166 OPUS-3 soak (6e79f52).
+          git fetch --no-tags --depth=1 origin 8931ca9a8a4620586baa55eb0320463d75f2af9d 6e79f52bdf2289dc003176e5be6fe7dcacb7ea2b
+          mkdir -p "$RUNNER_TEMP/ext"
+          git show 8931ca9a8a4620586baa55eb0320463d75f2af9d:tools/satnav/opus2-v9223-survey-message-browser.py > tools/satnav/opus2-v9223-survey-message-browser.py
+          git show 6e79f52bdf2289dc003176e5be6fe7dcacb7ea2b:tools/satnav/kuiper-opus3-mobile-extended-soak.py > tools/satnav/kuiper-opus3-mobile-extended-soak.py
+          python3 -m venv "$RUNNER_TEMP/pn"
+          "$RUNNER_TEMP/pn/bin/python" -m pip install --require-virtualenv "playwright==${{ matrix.browser == 'webkit' && '1.64.0' || '1.63.0' }}"
+          "$RUNNER_TEMP/pn/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: V9.223 browser set on the V9.224 route, PILOTNAV tests, defects reproduced on V9.223 first
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+          LINE_TEST_BROWSERS: ${{ matrix.browser }}
+          # M2's flight probes drive the flight through __GRIDATLAS_PILOTNAV__ (a bare map.flyTo is the V9.223 control).
+          PILOTNAV: '1'
+          PILOTNAV_VIEWPORTS: '390x844,844x390,1366x768,1920x1080'
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/pn-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "http://127.0.0.1:8873/atlas/v/$PILOTNAV_G/"
+          PY="$RUNNER_TEMP/pn/bin/python"; export ORIENT_GENERATION="$PILOTNAV_G"
+          # #165: the stale survey message reproduces on V9.223, then V9.224 must pass.
+          if ORIENT_GENERATION=202612041613 "$PY" tools/satnav/opus2-v9223-survey-message-browser.py; then echo 'stale survey message not reproduced on V9.223'; exit 1; fi
+          "$PY" tools/satnav/opus2-v9223-survey-message-browser.py
+          "$PY" tools/satnav/opus2-v9222-loop-authority-browser.py
+          "$PY" tools/satnav/kuiper-v9222-loop-browser.py
+          "$PY" tools/satnav/kuiper-v9222-mobile-matrix-browser.py
+          "$PY" tools/satnav/kuiper-gps-disappearance-browser.py
+          "$PY" tools/satnav/kuiper-ukpn-retry-browser.py
+          "$PY" tools/satnav/kuiper-v9221-arrow-browser.py
+          "$PY" tools/satnav/kuiper-v9221-arrival-browser.py
+          "$PY" tools/satnav/orientation/orient17a-v9219-clock-browser.py
+          "$PY" tools/satnav/orient17a-v9216-browser.py
+          G203_CANDIDATE_ROUTE="/atlas/v/$PILOTNAV_G/" "$PY" tools/satnav/g203-swarm-05-offline-browser.py
+          for f in tools/pilotnav/*-browser.py; do echo "== $f"; "$PY" "$f"; done
+      - name: Mobile soak 390x844 (OPUS-3 harness, 300 s per engine on V9.223 and V9.224; differential, not the 6000 s evidence)
+        env:
+          SOAK_BROWSER: ${{ matrix.browser }}
+          SOAK_DURATION_SECONDS: '300'
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/pn-soak-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "http://127.0.0.1:8873/atlas/v/$PILOTNAV_G/"
+          # Same job, same harness: V9.223 is the control. Each run keeps its own exit status in the log; the
+          # differential fails on anything V9.224 adds and annotates what is inherited (never suppressed).
+          set +e
+          SOAK_GENERATION=202612041613 "$RUNNER_TEMP/pn/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py > "$RUNNER_TEMP/soak-v9223.log" 2>&1; echo "V9.223 soak exit $?"
+          SOAK_GENERATION="$PILOTNAV_G" "$RUNNER_TEMP/pn/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py > "$RUNNER_TEMP/soak-v9224.log" 2>&1; echo "V9.224 soak exit $?"
+          set -e
+          tail -n 3 "$RUNNER_TEMP/soak-v9223.log" "$RUNNER_TEMP/soak-v9224.log"
+          python3 tools/pilotnav/soak-differential.py "$RUNNER_TEMP/soak-v9223.log" "$RUNNER_TEMP/soak-v9224.log"
+      - name: Upload PILOTNAV logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pilotnav-v9224-${{ matrix.browser }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
 
   size-guard:
     runs-on: ubuntu-latest
