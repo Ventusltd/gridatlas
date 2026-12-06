@@ -21,8 +21,8 @@ const V9197 = '202611222343';
 assert.equal(a.previous_generation, V9197);
 // Exactly the V9.197 order with one module after the streaming bridge.
 // A later live generation that carries this module byte for byte in the same place on another
-// composition (202612062305: V9.216 plus base-path plus the Drone View hand-off; its own proof checks the rest).
-const LATER = ['202612062305'].includes(live.generation);
+// composition (202612062335: V9.216 plus base-path plus the Drone View hand-off; its own proof checks the rest).
+const LATER = ['202612062335'].includes(live.generation);
 if (promoted && LATER) {
   const lp = live.cartridges.find(c => c.id === ADDED), ap = a.cartridges.find(c => c.id === ADDED);
   assert.equal(lp.sha256, ap.sha256); assert.equal(lp.slot, 'after-cartridge'); assert.equal(lp.after, 'streaming-parquet-bridge');
