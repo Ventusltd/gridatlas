@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612062305",
- "previous_generation": "202612061623",
+ "generation": "202612061623",
+ "previous_generation": "202611222343",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -21,18 +21,7 @@
   "uk-offtakers-overlay",
   "pipeline-vicinity-button",
   "vicinity-focus",
-  "vicinity-controls-rescue",
-  "ukpn-secondary-substations",
-  "ukpn-secondary-card",
-  "satnav-waypoint-map",
-  "satnav-field-compass",
-  "satnav-field-survey",
-  "satnav-offline-plan",
-  "satnav-layout-import",
-  "satnav-start-walk",
-  "g203-compact-dock",
-  "g203-compact-panel",
-  "drone-view-handoff"
+  "vicinity-controls-rescue"
  ],
  "cartridges": [
   {
@@ -44,7 +33,7 @@
    "replace_script": "202608292311-maplibre-worker-bridge.js",
    "path": "./cartridges/202609241251-streaming-parquet-bridge-v9-5.js",
    "sha256": "60be8215ba873ac2886786bf6e3fd51e5764e7c5e26684fde71ebe9974a329a2",
-   "contract": "../../../../ui/cartridges/202609241251-streaming-parquet-bridge-v9-5.mjs",
+   "contract": "../../../ui/cartridges/202609241251-streaming-parquet-bridge-v9-5.mjs",
    "capabilities": [
     "response-before-body-reconstruction",
     "duckdb-runtime-prewarm-after-400kv",
@@ -67,8 +56,7 @@
     ],
     "historical_disposition": "QUARANTINED_UNWIRED; not silently substituted",
     "reason": "Owner requested repair of all non-clickable layers. Existing station data matches the station circle layers and their operator/type filters; root track data does not. Dataset remains a historical snapshot; no freshness or completeness claim."
-   },
-   "bytes": 13589
+   }
   },
   {
    "id": "base-path",
@@ -95,14 +83,14 @@
   },
   {
    "id": "uk-gazetteer-flyto",
-   "generation": "202612020056",
-   "version": "v9.201",
+   "generation": "202611132345",
+   "version": "v9.189",
    "type": "script",
    "slot": "replace-script",
    "replace_script": "202608291818-place-postcode-search.js",
-   "path": "./modules/unified-native-gazetteer.js",
-   "sha256": "d34e4ea12d80c28eb8adb0075154eac9581ae7b189f416997b3deab5d48377c8",
-   "contract": "../../../../ui/cartridges/202609040337-global-gazetteer-flyto-v9-106.mjs",
+   "path": "./cartridges/202611132345-place-global-search-v9-5.js",
+   "sha256": "a27a11c45d4d02c4dbecf09e8ba2acc38215a77fc87bd23b1024f349f8dea619",
+   "contract": "../../../ui/cartridges/202609040337-global-gazetteer-flyto-v9-106.mjs",
    "capabilities": [
     "exact-repd-first",
     "uk-postcode",
@@ -113,19 +101,18 @@
    ],
    "result_class": "LOCATION_ONLY",
    "sets_deep_link": false,
-   "bytes": 44851,
-   "source": "V9.201 native gazetteer derivative",
-   "historical_assembled_from": "../../manifests/202611132345-place-global-search-v9-5-parts.json"
+   "assembled_from": "./manifests/202611132345-place-global-search-v9-5-parts.json",
+   "bytes": 41115
   },
   {
    "id": "sld-sandbox",
-   "generation": "202612020205",
-   "version": "v9.202",
+   "generation": "202611222130",
+   "version": "v9.195",
    "type": "script",
    "slot": "replace-script",
    "replace_script": "202608292126-pre-snapped-config-adapter.js",
-   "path": "./modules/202612020205-secondary-neon-engine.js",
-   "sha256": "b9e2b3ce36d3f46184c4a0f0416d70892feb49507d1c93833d3ab00a27c84263",
+   "path": "./modules/202611222130-sld-without-layout.js",
+   "sha256": "6870cfb365c18b90363b664f89623c9217c3d0111a67b87fdd1b6b3a26aeba6b",
    "capabilities": [
     "pre-snapped-config-adapter-carried-forward",
     "project-or-substation-selection",
@@ -604,23 +591,77 @@
      "upstream": "Elexon settlement prices as the owner repository publishes them"
     }
    ],
-   "bytes": 453597,
-   "derived_from": "../../cartridges/202609200022-sld-sandbox-v9-8.js",
-   "layout_sandbox": "RETIRED_UI_ONLY; GRID_ENGINE_PRESERVED",
-   "source": "V9.202 versioned derivative of V9.201 native cartridge"
+   "bytes": 451796,
+   "derived_from": "./cartridges/202609200022-sld-sandbox-v9-8.js",
+   "layout_sandbox": "RETIRED_UI_ONLY; GRID_ENGINE_PRESERVED"
   },
   {
    "id": "substation-intelligence",
-   "generation": "202612020930",
-   "version": "v9.203",
+   "generation": "202609062358",
+   "version": "v9.140",
    "type": "script",
    "slot": "replace-script",
    "replace_script": "ventus-corev8engine.js",
-   "path": "./modules/g203-regional-native-viewport.js",
-   "sha256": "7645828021ee561333c34c0ecaad2b46bd87029ca9101601714d7e520bb680b1",
-   "bytes": 456154,
-   "source": "tools/secondary/regional-interface.mjs: buildRegional.engine",
-   "immutable_shell_modified": false
+   "path": "./cartridges/202609062358-substation-intelligence-v9-63.js",
+   "sha256": "d94b0de50deddac77643325b10fbe490ce44b8c406dbc6c67e6e7cadbdaa8ec6",
+   "capabilities": [
+    "immutable-v8-shell-preserved-with-reviewed-receiver-successor",
+    "canonical-deep-link-technology-vocabulary",
+    "non-spine-links-deferred-to-exact-repd-receiver",
+    "eight-fault-current-metrics-never-conflated",
+    "rms-break-current-quoted-by-name",
+    "substation-lookup-by-name-and-by-position",
+    "published-parameters-never-a-connection-assessment",
+    "fails-closed-on-an-unknown-product-schema",
+    "revalidated-never-pinned-to-first-sight",
+    "site-wide-envelope-named-not-implied-as-a-bus-value",
+    "breaker-duty-metric-one-of-several-ratings",
+    "owner-product-coordinates-never-shown-as-a-distance",
+    "connection-points-v3-consumed",
+    "fault-current-quoted-at-the-connection-voltage",
+    "site-wide-quantities-named-as-site-wide",
+    "ventus-masthead-fused-into-menu-bar-never-a-closed-panel",
+    "scada-panel-restored-branded-head-real-nodes-moved-not-cloned",
+    "layer-controls-44px-min-hit-target-via-full-size-invisible-input",
+    "panel-anchored-to-its-own-side-group-plus-js-viewport-clamp",
+    "attribution-outranks-every-open-panel-by-z-index"
+   ],
+   "immutable_shell_modified": false,
+   "supersedes_shell_script": {
+    "name": "ventus-corev8engine.js",
+    "sha256": "9a75901ebdff05e094650e39973fc0f59204724753d393a734bb8cda7bc875ba",
+    "behaviour": "the immutable release file remains byte-identical; this cartridge carries a reviewed successor that accepts the canonical link vocabulary and defers non-spine identities to the exact REPD receiver before the intelligence runs"
+   },
+   "data_source": {
+    "repository": "Ventusltd/data-grid-gb",
+    "product": "derived/connection-points.v3.json",
+    "schema_required": "data-grid-gb.connection-points.v3",
+    "upstream": "NESO Electricity Ten Year Statement 2025, appendices B and D",
+    "built_by": "Claude and Codex, 2026-09-01; the v2 fault-current semantics are Codex's",
+    "corrected_at": {
+     "generation": "202609012217",
+     "finding": "the entry declared connection-points.v2 from v9.63 (202609012045) to v9.69 while the cartridge bytes required v3 from v9.65; held by Codex at 202609011820 and 202609012205",
+     "proof": "tools/proofs/202609012214-data-contract-parity.proof.mjs"
+    }
+   },
+   "slot_lesson": {
+    "v9_57": "claimed 202608292126-map-ready-fetch-bridge.js, which the shell does not load; the composer refused and the map went dark",
+    "now": "the composer replaces a script TAG, so only the four scripts index.html loads are slots; the engine was the one unclaimed",
+    "guard": "the proof now asserts every composed cartridge's replace_script appears in the shell index.html"
+   },
+   "open_upstream": {
+    "reported_by": "Codex 202609011852",
+    "site_envelope": "the owner product aggregates at site code; a per-bus split is Codex's to land, after which this consumer can quote a bus and drop the label",
+    "false_join": "WBUR's exact-name coordinate binds a different West Burton 96.42 km away; the Atlas measures on its own payload and the card is proven never to print a product-derived distance"
+   },
+   "review_findings_closed": {
+    "reviewer": "independent hostile review, 2026-09-01, and Codex 202609011852",
+    "finding": "the card printed a fault-current range spanning 132 kV and 400 kV busbars; correctly named metric, wrong scope",
+    "closed_by": "the owner product's per-voltage split, quoted at the connection voltage",
+    "still_site_wide": "circuit winter ratings are not split by voltage in the product and are now labelled site-wide (Blackhillock publishes 23-1,995 MVA)"
+   },
+   "assembled_from": "./manifests/202609051329-substation-intelligence-v9-63-parts.json",
+   "bytes": 451935
   },
   {
    "id": "uk-lightning-overlay",
@@ -667,7 +708,7 @@
     }
    ],
    "uk_lightning": {
-    "module": "../../modules/202610291043-uk-lightning-overlay.js",
+    "module": "./modules/202610291043-uk-lightning-overlay.js",
     "module_bytes": 63707,
     "delta": "its own cartridge (after-cartridge, after sld-sandbox), the module file itself; sld-sandbox is the original 202609241334 bytes",
     "default": "OFF, never persisted; no request, source or layer until the first switch-on",
@@ -707,16 +748,109 @@
   },
   {
    "id": "uk-offtakers-overlay",
-   "generation": "202612012118",
-   "version": "v9.200",
+   "generation": "202611222000",
+   "version": "v9.194",
    "type": "script",
    "slot": "after-cartridge",
    "after": "uk-lightning-overlay",
-   "path": "./modules/202612012118-secondary-vicinity-engine.js",
-   "sha256": "dba7e6946d345a86a31e946317483596cdb0f0f97d294886917f160f444bd8c0",
-   "bytes": 77916,
-   "source": "tools/satnav/guidance/secondary-vicinity.mjs: buildSecondaryVicinity.engine",
-   "immutable_shell_modified": false
+   "path": "./modules/202611222000-uk-offtakers-overlay.js",
+   "sha256": "badb2745d6e339d0d863e6369ad76139f9d3690e98bf4153ab849154ead38a46",
+   "bytes": 71191,
+   "byte_budget": 80000,
+   "module_generation": "202611132345",
+   "source": "tools/offtakers/src (node tools/offtakers/build.mjs --gen 202611132345; byte-exact, checked by the PR gate)",
+   "immutable_shell_modified": false,
+   "capabilities": [
+    "uk-potential-offtakers-overlay-off-by-default",
+    "vicinity-15-nearest-repd-sites-and-5-substations",
+    "full-repd-record-exact-join-m5",
+    "datacentre-category-status-ring-mw-size",
+    "datacentre-grid-engine-30-substations-30-repd-30-conventional",
+    "repd-project-origin-30-30-30",
+    "swipe-up-to-90-points"
+   ],
+   "reads_at_runtime": {
+    "window.__GRIDATLAS_MODULES__.menuBar": "substation-intelligence; polled until installed",
+    "window.__GRIDATLAS_PIPELINE_LAYERS__": "polled until installed",
+    "the MapLibre map": "polled until present",
+    "#scada-ui-container .key-group, #fs-curtain-keys": "polled until present; the group is inserted before the lightning group when present",
+    "window.__GRIDATLAS_NEON_LINKS__": "sld-sandbox: substations, measure.nearestSubstations / distanceKm / representativePoint / isProjectTech, read on a tap; \"not loaded yet\" if absent",
+    "src-repd": "the engine's own REPD register, serialized on a tap when it holds rows (else /dist/repd_master.json)",
+    "window.__GRIDATLAS_DUCKDB_RUNTIME__": "the page DuckDB runtime, on a tap, for the REPD record rows at the listed points (M5 join)",
+    "window.__GRIDATLAS_MODULES__.gridScope": "sld-sandbox Grid Finding Scope (scope(), count and 40 km radius as parameters), on a data-centre tap; \"not loaded yet\" if absent"
+   },
+   "writes": [
+    "window.__GRIDATLAS_MODULES__.ukOfftakers",
+    "window event 'gridatlas:card-open' {owner:'offtakers'}"
+   ],
+   "isolation": "its own script element: a parse or top-level error in it cannot stop the lightning overlay or sld-sandbox; with both overlays on, a tap on an offtaker dot closes the lightning card through its own Close button (one card at a time)",
+   "site_data_sources": [
+    {
+     "id": "offtakers_filtered",
+     "url": "https://ventusltd.github.io/gridatlas/data/offtakers_filtered_202610292000.geojson",
+     "sha256": "16dca56003e7a222e7a74025b9b61db3c1929ac7e34adc38daeb343074e68139",
+     "features": 1568,
+     "built_by": "tools/offtakers/filter/ot_filter.py (hardening lanes OT-filter and R-otdata, 29 Oct 2026; deterministic; inputs by sha256 in the file header; 8 status dates corrected with citations, deeside/oldbury/grain pattern fixes, works merged into one site each with provenance kept); then one correction by hardening lane DC-B1 (OT-B-0823 Marchwood subclass biomass -> gas_ccgt_large, from its own GPPD record GBR1000311, DC-A6 reconciliation; byte-level, recorded in the file's \"corrections\")",
+     "inputs": [
+      "NAEI 2023 point sources (heavy_emitters_uk.json, OGL v3.0, verified on the NAEI site)",
+      "WRI Global Power Plant Database v1.3.0, GBR thermal (CC BY 4.0)",
+      "OpenStreetMap industry, data centres, power=plant (ODbL 1.0: Contains OpenStreetMap data © OpenStreetMap contributors; the file is an ODbL derivative database)",
+      "status_curated.csv (curated rows with public URLs; dates re-checked by R-otdata)"
+     ],
+     "shown": "name, operator, subclass, NAEI emission band (never a figure), GPPD installed MW, status with its source, on-site combustion indicator, merged records, sources and licences"
+    },
+    {
+     "id": "uk_datacentre_pipeline",
+     "url": "https://ventusltd.github.io/gridatlas/data/uk_datacentre_pipeline_202610312133.geojson",
+     "sha256": "87337db5d3bf7959f7f605d3abd029dd4196ab24a79107ceb95210c5b7751654",
+     "features": 226,
+     "drawn": 225,
+     "built_by": "Ventusltd/data-grid-gb PR #3, pinned open-data baseline rebuilt 29 Oct 2026 (DC-A4 / DC-A7), re-pinned at data-grid-gb 01a4491 (NL-007): 226 sites (Wapseys Wood one site); cluster-wide operator separation, provenance and conflicts; each source's licence status retained",
+     "shown": "name, operator, status and its source, IT load / grid connection / an unlabelled MW kept apart (never summed; the unlabelled MW quoted with its label and never used for size), dates, planning and connection refs, conflicts, sources and licences",
+     "excluded": "cable landing stations; records failing the schema checks (counted)"
+    },
+    {
+     "id": "conventional_power_uk",
+     "url": "https://ventusltd.github.io/gridatlas/data/conventional_power_uk_202610292000.geojson",
+     "sha256": "44b577a12d714d934ce90ce39b44951fb2a641f32ccc20d45a5e2461b145ec98",
+     "features": 301,
+     "listed": 290,
+     "built_by": "hardening lane DC-A6 (29 Oct 2026, generation DC-A6-202610292000; NAEI 2023 OGL v3.0, GPPD v1.3.0 CC BY 4.0, OpenStreetMap ODbL 1.0; renewable-scope sites in REPD excluded to avoid double counting); committed verbatim",
+     "read": "on the first data-centre tap",
+     "shown": "name, operator, fuel or \"fuel not stated\", technology, installed MW as stated (else not stated), status and basis, sources and licences"
+    },
+    {
+     "id": "repd_records",
+     "url": "https://ventusltd.github.io/gridatlas/data/repd_projects_202611132345.parquet",
+     "manifest_sha256": "b90bda5acaa2ff2a3bddd0267a6814ea599c915f0284920f4d354c8c5447f3fb",
+     "upstream": "REPD (DESNZ) Oct 2026 extract (cleaned), OGL v3.0",
+     "join": "M5-build exact join: point 1e-6 deg, normalised name, MW, REPD technology; exactly one record, else \"address not in register\""
+    }
+   ],
+   "uk_offtakers": {
+    "classes": "A industry 813, B power stations 358, C data centres 225 (226 records, one unplaced) (the DC-A7 pipeline; the offtakers file's 164 come back if that file fails), D water large 8 + listed small 168 (chip off), E campus/CHP sites 57 (chip off); 1404 dots by default",
+    "ids": {
+     "source": "gridatlas-offtakers",
+     "layers": [
+      "gridatlas-offtakers-glow",
+      "l-gridatlas-offtakers",
+      "gridatlas-offtakers-hit",
+      "l-gridatlas-offtakers-links",
+      "gridatlas-offtakers-neon-*"
+     ]
+    },
+    "palette": "copper-to-teal: industry #e07b39, power #f2c14e (dark centre dot; hollow ring if closed, closing or converted), data centres #b07cff violet with a status ring (operational #39d98a, under construction #ffc400, consented #40c4ff, in planning #ff8a3d, connection request #ff4fd8, announced #e6e6e6, refused/withdrawn #a05252, not stated #6b7a8f); 30/30/30 links: substations #ffccee solid, REPD #88aa00 dashed, conventional #999988 dotted, water #4f86c6, other #a26769",
+    "wording": "Record / Screening / Discovery tiers; never demand, electricity use, contracts, consent, connection or viability",
+    "spec": "hardening PW-design OFFTAKERS-OVERLAY-SPEC.md and OT-filter OFFTAKERS-FILTER.md (29 Oct 2026)",
+    "grid_engine_30": {
+     "substations": "gridScope.scope(origin, link.substations, {bandsKm:[40], nearestCount}) first 30 (voltage chips re-rank within a band); head 5 == nearestSubstations (checked on every tap)",
+     "repd": "RG/near/sites, 30 within 40 km, ties kept, status chips",
+     "conventional": "nearest 30 at any distance; lines only <= 100 km",
+     "drawn": "nearest 10 per set, Show all / Draw all",
+     "labels": "<= 6, the open tab only",
+     "spec": "hardening DC-B2 CARD-SPEC.md, DC-B3 ENGINE.md"
+    }
+   }
   },
   {
    "id": "pipeline-vicinity-button",
@@ -730,32 +864,36 @@
    "capabilities": [
     "native-gridatlas-repd-vicinity-launch",
     "independent-of-abandoned-journey"
-   ],
-   "bytes": 2939
+   ]
   },
   {
    "id": "vicinity-focus",
-   "generation": "202612012118",
-   "version": "v9.200",
+   "generation": "202611222130",
+   "version": "v9.195",
    "type": "script",
    "slot": "after-cartridge",
    "after": "pipeline-vicinity-button",
-   "path": "./modules/202612012118-secondary-vicinity-focus.js",
-   "sha256": "83f9d06546c9250560c6c90a482d1ba167e7e6b19007e08fc4bd380abf14e98a",
-   "bytes": 10853,
-   "source": "tools/satnav/guidance/secondary-vicinity.mjs: buildSecondaryVicinity.focus",
-   "immutable_shell_modified": false
+   "path": "./modules/202611222130-vicinity-focus.js",
+   "sha256": "8ea2546b2a1fab3007d3b7a81aa509baae323051b888afd252edb6bc4726f14e",
+   "bytes": 10350,
+   "capabilities": [
+    "asset-first-repd-vicinity-card",
+    "source-record-fields",
+    "swipe-and-tap-90-nearby-assets",
+    "suppress-layout-sandbox-during-vicinity-only",
+    "preserve-5-10-20-km-area-analysis"
+   ]
   },
   {
    "id": "vicinity-controls-rescue",
-   "generation": "202612020930",
-   "version": "v9.203",
+   "generation": "202611222343",
+   "version": "v9.197",
    "type": "script",
    "slot": "after-cartridge",
    "after": "vicinity-focus",
-   "path": "./modules/g203-vicinity-controls-rescue.js",
-   "sha256": "f85d774c825fb95f0ba644f81a62f24ff56f36ab9bd42986cab7a898956fbd77",
-   "bytes": 7487,
+   "path": "./modules/202611222343-vicinity-controls-rescue.js",
+   "sha256": "97cb8d05c7c0855b3bdd02ba614f470fbe2d489ed2db7181ca0b7edd5313c8fc",
+   "bytes": 7367,
    "byte_budget": 8500,
    "immutable_shell_modified": false,
    "capabilities": [
@@ -769,158 +907,6 @@
     "normal-scada-button-unmodified",
     "visual-open-panel-ci-evidence"
    ]
-  },
-  {
-   "id": "ukpn-secondary-substations",
-   "generation": "202612020930",
-   "version": "v9.203",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "vicinity-controls-rescue",
-   "path": "./modules/g203-regional-data-viewport.js",
-   "sha256": "fbf6f62a4becf470b67f93e655952653ebd9f83ef6e702b0bb2380b6b1fb5b58",
-   "bytes": 14341,
-   "source": "tools/secondary/regional-interface.mjs: buildRegional.data",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "ukpn-secondary-card",
-   "generation": "202612012117",
-   "version": "v9.199",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "ukpn-secondary-substations",
-   "path": "./modules/202612012117-regional-card.js",
-   "sha256": "5a7e64ab52f5bd232121b9ee2e71145b9619809dbe18010b6525169797506582",
-   "bytes": 4204,
-   "source": "tools/secondary/regional-interface.mjs: buildRegional.card",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "satnav-waypoint-map",
-   "generation": "202612040055",
-   "version": "v9.212",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "ukpn-secondary-card",
-   "path": "./modules/202612040055-orient17a-camera.js",
-   "sha256": "5007a3ca176455990595318c33edff113a935287b99d7a9edc877d86d0bd5d4e",
-   "bytes": 40040,
-   "source": "ORIENT-17A V9.212 correction; historical cartridge preserved",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "satnav-field-compass",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-waypoint-map",
-   "path": "./modules/202612040126-orient17a-compass.js",
-   "sha256": "9155bd84ea52529e861e399c83d353932905608d87921c02b8a75f29da3a059f",
-   "preview_only": true,
-   "bytes": 7229,
-   "generation": "202612040126",
-   "version": "v9.215",
-   "source": "Ignore absent orientation samples; preserve fail-closed nonempty sample handling",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "satnav-field-survey",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-field-compass",
-   "path": "./modules/202611281725-satnav-field-survey.js",
-   "sha256": "9b166f34684470382218f0a37af89c6260afb12365ff97560d248ac6e4990570",
-   "preview_only": true,
-   "generation": "202611281725",
-   "version": "entrance-job-v1",
-   "bytes": 9896
-  },
-  {
-   "id": "satnav-offline-plan",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-field-survey",
-   "path": "./modules/20261202-g203-04-satnav-walk-saved-plan.js",
-   "sha256": "c0c7ca47b489de8288991204fb9e1d45da9d0dc56dab217d1b3809f66182caf9",
-   "preview_only": true,
-   "bytes": 13270,
-   "generation": "202612020930",
-   "version": "v9.203",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "satnav-layout-import",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-offline-plan",
-   "path": "./modules/202611281725-satnav-layout-import.js",
-   "sha256": "78dec5c313bdb7e8d2a2f80c3bdc6acd07e5beec8dcf27d606e6eb10391cb08e",
-   "preview_only": true,
-   "generation": "202611281725",
-   "version": "entrance-job-v1",
-   "bytes": 7903
-  },
-  {
-   "id": "satnav-start-walk",
-   "generation": "202612040110",
-   "version": "v9.213",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-layout-import",
-   "path": "./modules/202612040110-orient17b-walk.js",
-   "sha256": "48156ea8d0dfdc5e18297e998400eaea2269c9bf122054d608b9e4ce6f28376d",
-   "bytes": 22143,
-   "source": "VEDIC snapshot provider integration; no production promotion",
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "g203-compact-dock",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "satnav-start-walk",
-   "generation": "202612021205",
-   "version": "v9.204",
-   "path": "./modules/g204-compact-dock.js",
-   "sha256": "235ac784de8c94dd1538cbc2f8a66a286b75d0a11a2c9ceff23d470832e2fddd",
-   "bytes": 4807,
-   "immutable_shell_modified": false
-  },
-  {
-   "id": "g203-compact-panel",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "g203-compact-dock",
-   "generation": "202612031346",
-   "version": "v9.208",
-   "path": "./modules/202612031346-orient16-responsive-panel.js",
-   "sha256": "4ec030f2e76e81e9daf3f9c38400081143f83e1fd11aacc2c3d9a30de2b4b1d0",
-   "bytes": 4883,
-   "immutable_shell_modified": false,
-   "source": "ORIENT-16 responsive presentation derivative; immutable previous panel preserved"
-  },
-  {
-   "id": "drone-view-handoff",
-   "generation": "202612061920",
-   "version": "v9.197-drone-view-handoff",
-   "type": "script",
-   "slot": "after-cartridge",
-   "after": "g203-compact-panel",
-   "path": "./modules/202612061920-drone-view-handoff.js",
-   "sha256": "e6e325c926f13182d8d1c244164ba99e0f72a2e296f8528c665c4be56842ac1c",
-   "bytes": 14485,
-   "byte_budget": 16000,
-   "immutable_shell_modified": false,
-   "capabilities": [
-    "open-in-drone-view-line-on-every-map-card",
-    "open-this-view-in-drone-view-item-in-view-menu",
-    "address-byte-equal-to-navigate-contract-handoff-url",
-    "card-point-or-map-centre-six-decimals",
-    "repd-node-only-when-page-address-and-card-agree",
-    "unknown-left-out-never-zero",
-    "no-request-no-storage-no-unload-listener",
-    "no-new-map-button"
-   ],
-   "source": "tools/drone-view-handoff/handoff.test.mjs"
   }
  ],
  "last_known_green": {
@@ -943,7 +929,7 @@
   "compute_observer": {
    "repository": "https://github.com/Ventusltd/ventus-grid-engine",
    "commit": "487ec7bd38dfa5aecb1c75da53b4a866ab2101cb",
-   "file": "../../modules/202611161645-ventus-compute-observer.js",
+   "file": "./modules/202611161645-ventus-compute-observer.js",
    "sha256": "46ec65f3e50f12061c86aad729b76aae01c55e444162d1bcc3309d769c36aefa",
    "scope": "Owned distanceKm executes for every candidate substation; GridAtlas ranks and renders; owner observer validates exact origin/entity and km receipts."
   }
@@ -972,15 +958,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612062305-composition.json",
+ "composition_manifest": "./manifests/202612061623-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216",
- "composition_id": "202612062305-gridatlas-v9.216-base-path-drone-view-preview",
+ "composition_version": "v9.197",
+ "composition_id": "202612061623-gridatlas-v9.197-base-path",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -995,300 +981,8 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Development preview: the V9.216 composition (202612040127, the owner's preferred preview) byte for byte, plus the base-path module (202612060240) straight after streaming-parquet-bridge, placed as in live generation 202612061623, so the overlays and REPD search read their data at gridatlas.globalgrid2050.com as well as ventusltd.github.io/gridatlas/; and the Drone View hand-off module (202612061920, \"Open in Drone View (3D)\" on map cards and in the View menu) last, after g203-compact-panel, as it is last in its own preview. No pinned cartridge, shell or data file changed. Not production: atlas/current.json is unchanged.",
- "superseded_generation": null,
- "candidate_predecessor": "202612061623",
- "loader": "v2",
- "runtime_dependency_pins": [
-  {
-   "path": "tools/satnav/walk/direct-convergence-unlimited.mjs",
-   "sha256": "102f7ce38125248e1061321d0d6e41ddf8bccf9c144eeea664bf0091d04e7391",
-   "bytes": 2075
-  },
-  {
-   "path": "tools/satnav/guidance/ordered-convergence-unlimited.mjs",
-   "sha256": "077286b52f7364b38d6baba5e27ff94155410865caacf7ca8a2f0e13f10d5269",
-   "bytes": 4880
-  },
-  {
-   "path": "tools/satnav/guidance/convergence-unlimited.mjs",
-   "sha256": "6a394d514fa7cc6579c5cd060cb918227f0d1c45adf45b0a1c6a684c80e85a06",
-   "bytes": 3783
-  },
-  {
-   "path": "atlas/modules/unified-layer-catalogue.mjs",
-   "bytes": 4901,
-   "sha256": "628f6b60103ebc5459700ec3f8b1842791cd147a7dff6214428efb3093337bb8"
-  },
-  {
-   "path": "atlas/modules/unified-layer-search-ui.mjs",
-   "bytes": 6841,
-   "sha256": "f57941cca30ca56efe7188ab8932f71fb3edda09e9ff118972063a2b9edbda09"
-  },
-  {
-   "path": "atlas/modules/unified-destination-unlimited.mjs",
-   "bytes": 3287,
-   "sha256": "4c8aea582d96b27a9b930f2760446d5c88a577b0d92df0c027fcf1fdcd3268f2"
-  },
-  {
-   "path": "tools/satnav/vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/vendor/grid-distance-maths/src/geodesy.mjs",
-   "bytes": 16842,
-   "sha256": "69234c6996c547551237284f87f29d47f05e85916c463f91dc6928f34aaeede3"
-  },
-  {
-   "path": "tools/satnav/vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/nav/compass.mjs",
-   "bytes": 1192,
-   "sha256": "a3ca2b0f47ea64e12f76f69c6f17083adeb3f0ae867333c764258009b22cc720"
-  },
-  {
-   "path": "tools/satnav/line/position-overlay.mjs",
-   "bytes": 1194,
-   "sha256": "f59d64361deda3ed5b828f737e3781626c6d027941ce0a47a81adb98a6e1ae1d"
-  },
-  {
-   "path": "tools/satnav/waypoints/state.mjs",
-   "bytes": 2396,
-   "sha256": "3550aca687486b4bc918d00b23837dbf6bb39bf6690417e44f74452a4de3c5d2"
-  },
-  {
-   "path": "tools/satnav/field-reliability/state.mjs",
-   "bytes": 1326,
-   "sha256": "0d70ac32d93554d079d2fd50f6711d9a59137ba130c9b11f0d1249988bd90363"
-  },
-  {
-   "path": "tools/satnav/line/route-follower.mjs",
-   "bytes": 2376,
-   "sha256": "6b60f8481d5ff72c2b17bb41b61a9c318dbad375974029f2dbefc617a3581c5c"
-  },
-  {
-   "path": "tools/satnav/line/orient16-recovery-safe.mjs",
-   "sha256": "d5131cc0c39cec9f9132c26ed2e27f1ba8ea66f03dbf2c6301d5e30f31527643",
-   "bytes": 6798
-  },
-  {
-   "path": "tools/satnav/regional/valhalla-provider.mjs",
-   "sha256": "eccdcd1736f15302c739d6663f0d96d47981597e367f23cbc9fe4f9fd126a524",
-   "bytes": 3948
-  },
-  {
-   "path": "tools/satnav/regional/regional-config.mjs",
-   "sha256": "c753c3ea2517c1384ce816bfaf4fc4f55e68b33c11451b255fbd9c8a80c1a05e",
-   "bytes": 256
-  },
-  {
-   "path": "tools/satnav/guidance/orient17a-ordered.mjs",
-   "sha256": "94d35dfbd92555b638a823d882aedb3c5cc2f17c626c9afff9e607786889af85",
-   "bytes": 5256
-  },
-  {
-   "path": "tools/satnav/walk/orient17a-direct.mjs",
-   "sha256": "3706f7bc11f95763b92b7ae30e9dab94258456e3da6c7f27090effb8cedbfe11",
-   "bytes": 2313
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-reference.mjs",
-   "sha256": "5c91d45bc0a9f40cca6dc82b71ab53bad7ae6dbd5f4819d437f88dac0d3eb726",
-   "bytes": 260
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-navigation.mjs",
-   "sha256": "c371e5525f8ef5f1f07b6dde21f57c441b2b018a267c0bbd172d870e7867438b",
-   "bytes": 3701
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-v9211-heading.mjs",
-   "sha256": "6fed900f5c305425b5458fe9a7610c6145dbe8aa10f0ad4d617ff2dfab02972d",
-   "bytes": 3359
-  },
-  {
-   "path": "tools/satnav/orientation/wmm2025.mjs",
-   "sha256": "1b769c11e32628aba0b3ffde331d05a849c703c4ef271cb53342f6d9c2d2a1b9",
-   "bytes": 12478
-  },
-  {
-   "path": "tools/satnav/walk/orient17a-continuity-direct.mjs",
-   "sha256": "c603c6d8c2bde554e29f4da5a9ef661d520fa50da9bc5229738271d4219971e0",
-   "bytes": 2513
-  },
-  {
-   "path": "tools/satnav/guidance/orient17a-continuity-ordered.mjs",
-   "sha256": "07e33c2564a6ff6e94739e18268ee3b49b05f1830949d523de9b7df8cd84847c",
-   "bytes": 5461
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-v9212-navigation.mjs",
-   "sha256": "7b1fc52e7d252ebd9d0482815f0094f710a793c85a787bbda0017c91c3e70744",
-   "bytes": 3844
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-v9212-heading.mjs",
-   "sha256": "04c910e97837943b5a416b992c05f8a0502c1ddeef1d6ac11005731b1f3459a7",
-   "bytes": 3460
-  },
-  {
-   "path": "tools/satnav/guidance/orient17a-v9212-ordered.mjs",
-   "sha256": "7f19aab493160778524e2186e099f89960d49d5e11890ed32816cc4d6f6fbf34",
-   "bytes": 5516
-  },
-  {
-   "path": "tools/satnav/walk/orient17a-v9212-direct.mjs",
-   "sha256": "9ec7ec4d68deee7b0cac0e0a51a5a11b3859d0a82e48a6043e963f95bc64a162",
-   "bytes": 2577
-  },
-  {
-   "path": "tools/satnav/regional/vedic-snapshot-provider.mjs",
-   "sha256": "915008561ec4a0c7a45b602633e02a777f23f9104bd00f45694a16ec27de90dd",
-   "bytes": 3775
-  },
-  {
-   "path": "tools/vedic/road-topology.mjs",
-   "sha256": "263d508ff9f8845cb275bdcbc193c5aeb10754e101fa8b1c56f256eb6a6c0660",
-   "bytes": 5743
-  },
-  {
-   "path": "tools/vedic/snapshot-routing.mjs",
-   "sha256": "a9c133ae2aeae17d25425cbcc95f797e9fe018f197862e23bdbe7ccc39015863",
-   "bytes": 4508
-  },
-  {
-   "path": "tools/vedic/regional-io.mjs",
-   "sha256": "403bb29f018395797ba75cb9613868ce9539a7480e8ac7e48a7603062cd53ed0",
-   "bytes": 5495
-  },
-  {
-   "path": "tools/vedic/regional-core.mjs",
-   "sha256": "a7b133c175526d0e9e606d89adc33bf4821fb5cd905d2d1c6d3d1fae62f96908",
-   "bytes": 7121
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-v9214-event-clock.mjs",
-   "sha256": "7b62a81d6606e9438a3c41eaffdde6013a50914b9baadd00c131fe6fd70147fe",
-   "bytes": 653
-  },
-  {
-   "path": "tools/satnav/orientation/orient17a-heading-filter.mjs",
-   "sha256": "f0240cfce6acd23693cf18e299d69021188759b7b6d430b2971619dc7304a005",
-   "bytes": 1556
-  },
-  {
-   "path": "atlas/modules/unified-destination-contract.mjs",
-   "bytes": 3335,
-   "sha256": "66884efa77ab4760d3ce0816fe6258ec36315da45da957195bc5d52799adfabd"
-  },
-  {
-   "path": "tools/satnav/orientation/heading.mjs",
-   "bytes": 3399,
-   "sha256": "266c01408f8a265af65db3d0bdb4eb9120dc733e70818a562d0b095574a98aca"
-  },
-  {
-   "path": "tools/satnav/survey/model.mjs",
-   "bytes": 4630,
-   "sha256": "1b4524430c654913678f71988c7e70647e5eb34f48367d38f74efca513de0f5c"
-  },
-  {
-   "path": "tools/satnav/interchange/layout-import.mjs",
-   "bytes": 6318,
-   "sha256": "e54651bd77b4e9d02cdf4f9e6eafad63a97e69bcb8530649d1eb2627796c5495"
-  },
-  {
-   "path": "tools/satnav/walk/gate/jobs/controls.mjs",
-   "bytes": 10096,
-   "sha256": "23a1c275b7a1f5ad3e7a3f501152ac1542777f656a1121341834bc14d3dc6d1b"
-  },
-  {
-   "path": "tools/satnav/walk/gate/jobs/plan.mjs",
-   "bytes": 3756,
-   "sha256": "881a0be23b5c529f269b36b7ea842fab93368b7ce191515e3810cdb57ad8948c"
-  },
-  {
-   "path": "tools/satnav/walk/council/council-router.mjs",
-   "bytes": 4697,
-   "sha256": "1ce2bb8e5d3cc128e3a5b5e301c81243fafe49d618ffcc40e920f05ca53684dc"
-  },
-  {
-   "path": "tools/satnav/survey/interchange.mjs",
-   "bytes": 8867,
-   "sha256": "5575f1284abd6490bad4294c4654b82b0277716f1a28c2f5b0a683b03f9eba9c"
-  },
-  {
-   "path": "tools/satnav/interchange/geojson.mjs",
-   "bytes": 3764,
-   "sha256": "49bb32d6f51e27269a7c63dad77a257f878ae061060dddcd752b35337d28f398"
-  },
-  {
-   "path": "tools/satnav/perimeter/perimeter.mjs",
-   "bytes": 3108,
-   "sha256": "43f2a33d0cd5da3165f040615fb12866fa153715b7e9263140c36b3b089d09da"
-  },
-  {
-   "path": "tools/satnav/track/recorder.mjs",
-   "bytes": 2197,
-   "sha256": "1cd03f6710e3da36e7acad809ea5fb4ceb7ef92642d356577961f02b61e8d678"
-  },
-  {
-   "path": "tools/satnav/walk/gate/handoff.mjs",
-   "bytes": 5308,
-   "sha256": "5a69f0e9ff833a3a8f7a05245d491aff9d05f0fc51bd13d2023291758ba058bc"
-  },
-  {
-   "path": "tools/satnav/walk/gate/jobs/observations.mjs",
-   "bytes": 2879,
-   "sha256": "02913602cc737f1454a3ba3866dfa236c792679895cc6c6cbc8df1313ff33aa1"
-  },
-  {
-   "path": "tools/satnav/walk/gate/pilot/plan.mjs",
-   "bytes": 812,
-   "sha256": "d8847a51ec82b09b590f4cd6fefc85dba712eefe45afdfb921a334d81c2ea59f"
-  },
-  {
-   "path": "tools/satnav/walk/gate/pilot/replay.mjs",
-   "bytes": 1037,
-   "sha256": "77d35f172f20eee83136b8f86a537b47805baae29e3ff17af6b2a6faad411950"
-  },
-  {
-   "path": "tools/satnav/walk/council/mapped-footpaths.mjs",
-   "bytes": 6939,
-   "sha256": "7ccfb9fb7247632110067c6895c5f65e9a154a0894c2aa3f988538898fba0e98"
-  },
-  {
-   "path": "tools/satnav/interchange/geojson-interchange.mjs",
-   "bytes": 4104,
-   "sha256": "80fcade23040e4be7cd3d03f0f9089c586f70c9dcce0791896de11d9c2d6c4b4"
-  },
-  {
-   "path": "tools/satnav/walk/direct.mjs",
-   "bytes": 2039,
-   "sha256": "0d980972ff3c4883e9898c41deced7741aa34d6a4520b329e8d703cd9c9ad042"
-  },
-  {
-   "path": "tools/satnav/guidance/ordered.mjs",
-   "bytes": 4802,
-   "sha256": "6bb5ed6df1ace1d1e3c1093fd480f2edb71470649c699d5d76781df5b1bb8547"
-  }
- ],
- "owner_test_mode": "unified",
- "source_revisions": {
-  "regional": "4964aa901366d0a944222f24be0aeb75013bb348",
-  "satnav": "1d817760f14e14becd7995108fa93bd808b79f0b",
-  "integration": "8bd31a454250c00dcda7906ea4c429bc1b13c334",
-  "g203_integration": "72beb6ecb2ddac3b96c012bac3ac9a1f3093a633",
-  "g203_02": "7784bfa9f95823a05a288a1f70cdfbf1a0b19a5e",
-  "g203_03": "b8bb64dc56193a7e1ea38db8ac9d2ab7867a5f99",
-  "g203_04": "5b600df770ed8e5ffde716e80de0aa2ce26f0b5a",
-  "g203_05": "2f5529cc207b9bab691841ea499131c7e30ce299",
-  "g203_05_runtime": "f827669c5c9be0f4a5ed70c10f834f6b23162244",
-  "g203_convergence_ukpn": "b7b29b7c251a3a082cde59b8fff4553efa233d69",
-  "g203_convergence_native_tests": "6b550a28303e80cce3357ebe5e83011dde779cd1",
-  "g203_convergence_panel_tests": "6cb71f6f4d1e75ea5a7a08610a576a0750122fab",
-  "g203_convergence_offline_tests": "8ae0b4847fb630759c9fa993b33a4ef98f72604d",
-  "g204_parent": "bbc8f049cbe3f406ef8e85960d829dbb5187aeb0",
-  "orient14_candidate": "38cc76e701b8c97c3d6ebdd0fa1d5186b9545792",
-  "orient15_candidate": "93e65694bf16674c761e470a8dae55ed039118d6",
-  "orient16_candidate": "3f119ef355293253ebd82d95b6f9f53302fc2291",
-  "orient16_interaction_baseline": "4aef9669792b510077bfc12a2de52759b732f85a",
-  "orient17a_parent": "b1316e6acdd64a3a758fc67672b2e3a25a36fc99",
-  "wmm_support": "e8100432256c5b0c3818f0207777d796aefdd0b2"
- },
- "planning_generation": "202612021205",
- "walking_generation": "202612040110"
+ "composition_note": "Custom domain base path promoted from development preview 202612060240: the V9.197 composition (202611222343) byte for byte plus one additive module after streaming-parquet-bridge, so Lightning REPD rows and Offtakers load at gridatlas.globalgrid2050.com as well as ventusltd.github.io/gridatlas/. Identity on the old address. Prepared as a draft pull request; the owner merges. No owner acceptance recorded.",
+ "superseded_generation": "202611222343",
+ "candidate_predecessor": "202611222343",
+ "loader": "v2"
 }
