@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202611222343",
- "previous_generation": "202611222325",
+ "generation": "202612061623",
+ "previous_generation": "202611222343",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -13,6 +13,7 @@
  },
  "cartridge_order": [
   "streaming-parquet-bridge",
+  "base-path",
   "uk-gazetteer-flyto",
   "substation-intelligence",
   "sld-sandbox",
@@ -56,6 +57,29 @@
     "historical_disposition": "QUARANTINED_UNWIRED; not silently substituted",
     "reason": "Owner requested repair of all non-clickable layers. Existing station data matches the station circle layers and their operator/type filters; root track data does not. Dataset remains a historical snapshot; no freshness or completeness claim."
    }
+  },
+  {
+   "id": "base-path",
+   "type": "script",
+   "slot": "after-cartridge",
+   "after": "streaming-parquet-bridge",
+   "generation": "202612060240",
+   "version": "v9.197-base-path",
+   "path": "./modules/202612060240-base-path.js",
+   "sha256": "55b719a8b898a880d8d9e908c9d05b8467e7db23a33af15a93faae7db96182ac",
+   "bytes": 7159,
+   "immutable_shell_modified": false,
+   "capabilities": [
+    "derived-base-from-location-pathname",
+    "home-prefix-rewrite-fetch",
+    "home-prefix-rewrite-xhr-with-requested-responseurl",
+    "home-prefix-rewrite-shared-duckdb-sql",
+    "sibling-uk-renewables-pipeline-to-globalgrid2050",
+    "identity-on-ventusltd-github-io-gridatlas",
+    "virtual-routes-untouched",
+    "counts-unknown-until-observed"
+   ],
+   "source": "tools/custom-domain/base-path.test.mjs; tools/custom-domain/inventory.mjs"
   },
   {
    "id": "uk-gazetteer-flyto",
@@ -934,7 +958,7 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202611222343-composition.json",
+ "composition_manifest": "./manifests/202612061623-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
@@ -942,7 +966,7 @@
   "schedule_retired": true
  },
  "composition_version": "v9.197",
- "composition_id": "202611222343-gridatlas-v9.197",
+ "composition_id": "202612061623-gridatlas-v9.197-base-path",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -957,8 +981,8 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Owner-reported Layers button inert: V9.196 proved only .scada-wrapper state while fullscreen map uses separate native #fs-curtain. V9.197 routes visible button to original fullscreen curtain; retains normal SCADA toggle, original Grid Engine, A4/PDF and 90-point Vicinity.",
- "superseded_generation": "202611222325",
- "candidate_predecessor": "202611222325",
+ "composition_note": "Custom domain base path promoted from development preview 202612060240: the V9.197 composition (202611222343) byte for byte plus one additive module after streaming-parquet-bridge, so Lightning REPD rows and Offtakers load at gridatlas.globalgrid2050.com as well as ventusltd.github.io/gridatlas/. Identity on the old address. Prepared as a draft pull request; the owner merges. No owner acceptance recorded.",
+ "superseded_generation": "202611222343",
+ "candidate_predecessor": "202611222343",
  "loader": "v2"
 }
