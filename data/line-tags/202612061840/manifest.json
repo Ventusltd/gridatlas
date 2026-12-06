@@ -1,0 +1,152 @@
+{
+ "schema": "gridatlas.line-tags-release.v1",
+ "release": "202612061840",
+ "status": "public data snapshot, not live",
+ "purpose": "Per line section of the atlas-v9 line files: the OpenStreetMap placement tags as mapped (power, location, tunnel, layer) and circuit tags (cables, circuits, ref), \"unknown\" where absent, keyed by row. A side file: no geometry is copied.",
+ "licence": "ODbL 1.0",
+ "attribution": "Contains OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); this file is an ODbL derivative database.",
+ "source": {
+  "repository": "Ventusltd/globalgrid2050",
+  "commit": "bec6cdd6af5aa0fa7a8c7abaf3a1f57dfbe851bc",
+  "directory": "repd_grid_atlasv7/data",
+  "extract_rule": "repd_grid_atlasv7/scripts/fetch_grid_datav6.py:13-14 way[\"power\"=\"line\"] | way[\"power\"=\"cable\"] (Overpass, out geom)",
+  "upstream": "OpenStreetMap via the Overpass API, as extracted for GridAtlas v7"
+ },
+ "applies_to_release": "atlas/releases/202608300453-atlas-v9",
+ "built_by": "tools/release-data/line-tags/build.py",
+ "rebuild": "python3 tools/release-data/line-tags/build.py --v7-repo <clone of Ventusltd/globalgrid2050> --check data/line-tags/202612061840",
+ "placement_rule": "placement is the OpenStreetMap power tag, renamed: power=line -> \"overhead\", power=cable -> \"cable\", anything else or no tag -> \"unknown\". It is never derived from voltage, operator, location or geometry; where location disagrees with power the row is listed under \"disagreements\" and both tags are given as mapped.",
+ "consumers_switch_over": "in later work; nothing reads this release yet",
+ "files": [
+  {
+   "path": "grid_132kv.tags.json",
+   "bytes": 554274,
+   "sha256": "65df21c52a10ea0a9d683df1463443f7d29f164b708d7895a653bc223f002eaf"
+  },
+  {
+   "path": "grid_220kv.tags.json",
+   "bytes": 13607,
+   "sha256": "3eab539928b98f6f32ed05732a3a66252edc9687ade6f8dae5d6beb814354517"
+  },
+  {
+   "path": "grid_275kv.tags.json",
+   "bytes": 265995,
+   "sha256": "5a897040d5b04d96e8b4758a439190287913da35d3a7e236ece3457e95e3600e"
+  },
+  {
+   "path": "grid_400kv.tags.json",
+   "bytes": 375144,
+   "sha256": "463801d37b217ff4bf476c9a8c89b04c800fc2f3f555716de40828fd4e188ff0"
+  },
+  {
+   "path": "grid_66kv.tags.json",
+   "bytes": 107186,
+   "sha256": "536ef8e617879d15e3d5a02450e5e2ed49a11112e51a469219a971b8a824692f"
+  }
+ ],
+ "summary": [
+  {
+   "kv": 66,
+   "file": "grid_66kv.tags.json",
+   "features": 1171,
+   "placement": {
+    "overhead": 757,
+    "cable": 414
+   },
+   "location": {
+    "unknown": 866,
+    "underground": 295,
+    "underwater": 10
+   },
+   "osm_id": {
+    "matched": 0,
+    "unknown": 1171
+   },
+   "disagreements": 2
+  },
+  {
+   "kv": 132,
+   "file": "grid_132kv.tags.json",
+   "features": 6227,
+   "placement": {
+    "overhead": 4782,
+    "cable": 1445
+   },
+   "location": {
+    "unknown": 4956,
+    "underground": 1224,
+    "underwater": 35,
+    "tunnel": 4,
+    "overground": 3,
+    "overhead": 3,
+    "bridge": 1,
+    "transition": 1
+   },
+   "osm_id": {
+    "matched": 0,
+    "unknown": 6227
+   },
+   "disagreements": 16
+  },
+  {
+   "kv": 220,
+   "file": "grid_220kv.tags.json",
+   "features": 126,
+   "placement": {
+    "cable": 74,
+    "overhead": 52
+   },
+   "location": {
+    "unknown": 56,
+    "underground": 53,
+    "underwater": 17
+   },
+   "osm_id": {
+    "matched": 0,
+    "unknown": 126
+   },
+   "disagreements": 0
+  },
+  {
+   "kv": 275,
+   "file": "grid_275kv.tags.json",
+   "features": 2935,
+   "placement": {
+    "overhead": 2570,
+    "cable": 365
+   },
+   "location": {
+    "unknown": 2596,
+    "underground": 338,
+    "surface": 1
+   },
+   "osm_id": {
+    "matched": 0,
+    "unknown": 2935
+   },
+   "disagreements": 1
+  },
+  {
+   "kv": 400,
+   "file": "grid_400kv.tags.json",
+   "features": 4106,
+   "placement": {
+    "overhead": 3691,
+    "cable": 415
+   },
+   "location": {
+    "unknown": 3693,
+    "underground": 301,
+    "overground": 91,
+    "tunnel": 8,
+    "underwater": 8,
+    "overhead": 5
+   },
+   "osm_id": {
+    "matched": 0,
+    "unknown": 4106
+   },
+   "disagreements": 60
+  }
+ ]
+}
