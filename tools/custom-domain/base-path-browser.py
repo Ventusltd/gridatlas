@@ -156,8 +156,11 @@ PROBE = """async ({manifest, geojson, sha}) => {
   const out = {};
   const b = window.__GRIDATLAS_BASE__ || null;
   out.base = b && b.base; out.rewriting = b && b.rewriting;
+  // Every wait is bounded: WebKit can leave a request that follows a 301 the
+  // harness fulfilled unsettled for good (seen in CI on the control page).
+  const ac = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
   try {
-    const r = await fetch(manifest, {cache: 'no-store'});
+    const r = await fetch(manifest, {cache: 'no-store', signal: ac(30000)});
     const buf = await r.arrayBuffer();
     const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(x => x.toString(16).padStart(2, '0')).join('');
     out.fetch = {ok: r.ok, redirected: r.redirected, sha_ok: h === sha};
@@ -165,12 +168,14 @@ PROBE = """async ({manifest, geojson, sha}) => {
   out.xhr = await new Promise(res => {
     const x = new XMLHttpRequest();
     x.open('GET', geojson);
+    x.timeout = 30000;
+    x.ontimeout = () => res({error: 'timeout'});
     x.onload = () => res({status: x.status, redirect_check_passes: !x.responseURL || x.responseURL.startsWith(geojson)});
     x.onerror = () => res({error: 'network error'});
     x.send();
   });
   try {
-    const r = await fetch(DEEP_LINK_PLACEHOLDER, {cache: 'no-store'});
+    const r = await fetch(DEEP_LINK_PLACEHOLDER, {cache: 'no-store', signal: ac(30000)});
     out.deep_link = {status: r.status, final_url: r.url};
   } catch (e) { out.deep_link = {error: String(e && e.message || e)}; }
   return out;
