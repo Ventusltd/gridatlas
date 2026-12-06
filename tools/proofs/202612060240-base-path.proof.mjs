@@ -4,8 +4,11 @@ import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 // Self-contained integrity proof for the base-path development preview (custom domain
-// gridatlas.globalgrid2050.com). The preview is the live V9.197 composition plus one
-// additive module; production files are pinned unchanged.
+// gridatlas.globalgrid2050.com). The preview is the V9.197 composition plus one
+// additive module. Two states are accepted:
+//   preview  - production files are pinned unchanged (draft PR A);
+//   promoted - atlas/current.json composes exactly the preview's cartridges, the
+//              base-path module byte for byte (draft PR B, owner merges).
 const gen = '202612060240', base = 'atlas/v/' + gen, ADDED = 'base-path';
 const read = p => readFileSync(p), json = p => JSON.parse(read(p)), hash = b => createHash('sha256').update(b).digest('hex');
 const blob = p => { const b = read(p); return createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + b.length + '\0'), b])).digest('hex'); };
@@ -13,9 +16,22 @@ const a = json(base + '/current.json'), m = json('atlas/manifests/' + gen + '-co
 assert.equal(a.schema, 'gridatlas.current.v2');
 assert.equal(a.generation, gen); assert.equal(m.generation, gen);
 assert.equal(m.acceptance, 'UNVERIFIED'); assert.equal(m.candidate_status, 'DEVELOPMENT_ONLY');
-assert.equal(a.previous_generation, live.generation);
-// Exactly the live order with one module after the streaming bridge.
-assert.deepEqual(a.cartridge_order.filter(id => id !== ADDED), live.cartridge_order);
+const promoted = live.cartridge_order.includes(ADDED);
+const V9197 = '202611222343';
+assert.equal(a.previous_generation, V9197);
+// Exactly the V9.197 order with one module after the streaming bridge.
+if (promoted) {
+  assert.notEqual(live.generation, gen, 'promotion is its own generation');
+  assert.equal(live.previous_generation, V9197, 'promotion supersedes V9.197 directly');
+  assert.deepEqual(live.cartridge_order, a.cartridge_order, 'promoted order is the preview order');
+  const lp = live.cartridges.find(c => c.id === ADDED), ap = a.cartridges.find(c => c.id === ADDED);
+  assert.equal(lp.sha256, ap.sha256); assert.equal(lp.slot, 'after-cartridge'); assert.equal(lp.after, 'streaming-parquet-bridge');
+  assert.equal(resolve('atlas', lp.path), resolve(base, ap.path), 'promoted module is the preview module file');
+  assert.ok(existsSync('atlas/manifests/' + live.generation + '-composition.json'), 'promotion manifest');
+} else {
+  assert.equal(live.generation, V9197);
+  assert.deepEqual(a.cartridge_order.filter(id => id !== ADDED), live.cartridge_order);
+}
 assert.equal(a.cartridge_order[a.cartridge_order.indexOf('streaming-parquet-bridge') + 1], ADDED);
 assert.deepEqual(a.cartridges.map(c => c.id).sort(), [...a.cartridge_order].sort());
 const added = a.cartridges.find(c => c.id === ADDED);
@@ -34,8 +50,8 @@ for (const c of a.cartridges) {
 }
 assert.equal(resolve(base, a.shell.index), resolve('atlas', live.shell.index), 'same immutable shell');
 assert.equal(read(base + '/index.html').toString(), read('atlas/index.html').toString(), 'loader is the live loader byte for byte');
-// Production unchanged: pointer, loader, homepage, state.
-assert.equal(blob('atlas/current.json'), '7b4174dfeafaa7cd80df215e070a77deee7a1e1a', 'production pointer blob');
+// Production unchanged: pointer (preview state only), loader, homepage.
+if (!promoted) assert.equal(blob('atlas/current.json'), '7b4174dfeafaa7cd80df215e070a77deee7a1e1a', 'production pointer blob');
 assert.equal(blob('atlas/index.html'), 'aeb2936aae54c82d1a7f216924d58eaa771bae4d', 'production loader blob');
 assert.equal(blob('index.html'), '845cbfe718c0827b63bd6c8eddf30c7bbb2a8529', 'homepage blob');
 assert.equal(live.composition_version, 'v9.197');
