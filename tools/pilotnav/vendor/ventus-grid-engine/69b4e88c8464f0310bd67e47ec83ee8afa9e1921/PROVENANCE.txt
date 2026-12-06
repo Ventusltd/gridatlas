@@ -1,0 +1,14 @@
+Vendored byte-identical (no edits) from Ventusltd/ventus-grid-engine at commit
+69b4e88c8464f0310bd67e47ec83ee8afa9e1921 (Apache-2.0, LICENSE and NOTICE in that repository),
+the exact revision gridatlas@f944f8d atlas/labs/lightning-grid/app.mjs:9-14 imports from jsDelivr.
+Vendored rather than imported from the CDN because the PILOTNAV contract adds no CDN dependency;
+the bytes are the same, so the lab and this copy run the same function.
+Reproduce: git -C ventus-grid-engine show 69b4e88c8464f0310bd67e47ec83ee8afa9e1921:<path> | sha256sum
+
+a4375943d9fa1cc429ec31667ddaad5987dad1f069871691e591727a8655a229  engine/lightning-click-context.js  13742 B
+af9b5a8796b51a1e4368491b98961a197adec539f2fa0f3ed226552a876864bb  engine/v9-geodesy.js               6395 B
+28cc8b973f9c294882ceffa9e27c3a2f14062e5263a8f82a08f5a861fb2b43fc  engine/v9-nearest-search.js        4057 B
+ed436968f622c865b8457a6d99d546fa6a84d8f5e056c78b2761c9e4187e7ad7  deeplink/contract.js              11847 B
+
+Import graph: lightning-click-context.js -> ./v9-geodesy.js, ./v9-nearest-search.js, ../deeplink/contract.js;
+v9-nearest-search.js -> ./v9-geodesy.js. Nothing else.
