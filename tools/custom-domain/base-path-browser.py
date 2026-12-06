@@ -126,6 +126,14 @@ def router(mode):
             return serve_repo(route, rest)
         if VENDOR and parts.netloc == 'cdn.jsdelivr.net' and ('maplibre-gl@3.6.2' in url or '@duckdb/duckdb-wasm@1.29.0' in url):
             return vendor(route, url)
+        if VENDOR and parts.netloc == 'extensions.duckdb.org':
+            # Sandbox mode: serve a vendored extension (named as its URL path with
+            # '/' replaced by '_', e.g. v1.1.1_wasm_eh_parquet.duckdb_extension.wasm)
+            # or fail at once, so the result is "not run", not a slow timeout.
+            f = pathlib.Path(VENDOR) / parts.path.strip('/').replace('/', '_')
+            if f.is_file():
+                return route.fulfill(status=200, body=f.read_bytes(), headers={**CORS, 'content-type': 'application/wasm'})
+            return route.abort()
         if VENDOR and parts.netloc == 'basemaps.cartocdn.com':
             if url.endswith('style.json'):
                 return route.fulfill(json={'version': 8, 'name': 'local-empty', 'sources': {}, 'layers': []}, headers=CORS)
