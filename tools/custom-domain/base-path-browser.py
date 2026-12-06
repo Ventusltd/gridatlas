@@ -18,13 +18,18 @@ the page, through the overlays' own code:
   - Offtakers: ukOfftakers.setOn(true) loads its pinned GeoJSON through
     XMLHttpRequest with its own redirect check and SHA-256 pin;
   - the same-origin /uk_renewables_pipeline/ deep link ends at globalgrid2050.com.
-At the domain it also loads the unchanged live atlas/ as a control and requires
-that the REPD row and the offtakers both FAIL there (the defect the preview
+At the domain it also loads V9.197 without the module (its pinned copy
+atlas/v/202611222343/, which is the live composition until the promotion is
+merged) as a control and requires that the REPD row and the offtakers both FAIL
+there (the defect the preview
 removes; Safari words this failure "Load failed"). Playwright does not route
 the follow-up of a 301 it fulfilled, so in the control the redirected request
 leaves the harness (it fails at the proxy in a sandbox; in CI it reaches the
 live domain, read only). Either way the live overlays refuse it, which is the
 failure being reproduced.
+
+When atlas/current.json already composes base-path (the promotion branch), the
+live atlas/ is checked at both addresses as well, with the same checks.
 
 Exit 0 pass, 1 fail, 3 when a check could not run here (for example DuckDB's
 Parquet extension host is unreachable); 3 is never a pass.
@@ -42,6 +47,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GEN = '202612060240'
+CONTROL_GEN = '202611222343'  # V9.197, the composition the module is added to
 HOME = 'https://ventusltd.github.io/gridatlas/'
 DOMAIN = 'https://gridatlas.globalgrid2050.com/'
 VENDOR = os.environ.get('GRIDATLAS_VENDOR_DIR')
@@ -230,12 +236,12 @@ def run(engine, mode, page_url, expect_base, control=False):
         return out
 
 
-def check(r, base, mode, tag):
+def check(r, base, mode, tag, gen=GEN):
     f = []
     if 'error' in r or r['crashed']:
         return [f"{tag}: page did not finish: {r.get('error')} crashed={r['crashed']}"]
     c, pr, m = r['composed'], r['probe'], r['modules']
-    if c['failed'] or c['gen'] != GEN or c['loaded'] != 10:
+    if c['failed'] or c['gen'] != gen or c['loaded'] != 10:
         f.append(f'{tag}: composition {c}')
     if pr['base'] != base:
         f.append(f"{tag}: base {pr['base']} != {base}")
@@ -275,12 +281,17 @@ def main():
         ('home', HOME + f'atlas/v/{GEN}/', HOME),
         ('domain', DOMAIN + f'atlas/v/{GEN}/', DOMAIN),
     ]
-    for mode, url, base in cases:
+    live = json.loads((ROOT / 'atlas/current.json').read_text())
+    if 'base-path' in live['cartridge_order']:
+        cases += [('home', HOME + 'atlas/', HOME, live['generation']), ('domain', DOMAIN + 'atlas/', DOMAIN, live['generation'])]
+    for mode, url, base, *gen in cases:
         r = run(engine, mode, url, base)
         results.append(r)
-        failures += check(r, base, mode, f'{engine} {mode}')
-    control = run(engine, 'domain', DOMAIN + 'atlas/', DOMAIN, control=True)
-    control['note'] = 'unchanged live composition at the domain: the REPD row and the offtakers are expected to fail'
+        failures += check(r, base, mode, f'{engine} {mode} {urlsplit(url).path}', *gen)
+    control = run(engine, 'domain', DOMAIN + f'atlas/v/{CONTROL_GEN}/', DOMAIN, control=True)
+    control['note'] = 'V9.197 without the module at the domain: the REPD row and the offtakers are expected to fail'
+    if (control.get('composed') or {}).get('gen') != CONTROL_GEN:
+        failures.append(f"control did not compose V9.197: {control.get('composed')}")
     results.append(control)
     m = control.get('modules') or {}
     rp, off = m.get('repd') or {}, m.get('offtakers') or {}
@@ -297,7 +308,7 @@ def main():
     for n in NOT_RUN:
         print('NOT RUN', n)
     verdict = 'FAIL' if failures else 'INCOMPLETE' if NOT_RUN else 'PASS'
-    print(f'{verdict} base-path browser {engine} 390x844: {len(cases)} addresses + 1 control, {len(failures)} failure(s), {len(NOT_RUN)} check(s) not run')
+    print(f'{verdict} base-path browser {engine} 390x844: {len(cases)} pages + 1 control, {len(failures)} failure(s), {len(NOT_RUN)} check(s) not run')
     # 0 pass; 1 fail; 3 could not run every check from here (never a pass)
     sys.exit(1 if failures else 3 if NOT_RUN else 0)
 
