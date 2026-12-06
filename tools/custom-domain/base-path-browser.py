@@ -26,7 +26,9 @@ removes; Safari words this failure "Load failed"). Playwright does not route
 the follow-up of a 301 it fulfilled, so in the control the redirected request
 leaves the harness (it fails at the proxy in a sandbox; in CI it reaches the
 live domain, read only). Either way the live overlays refuse it, which is the
-failure being reproduced.
+failure being reproduced. In WebKit that follow-up never settled in CI, so
+there the old address fails at the network level instead (what Safari reports
+as "Load failed").
 
 When atlas/current.json already composes base-path (the promotion branch), the
 live atlas/ is checked at both addresses as well, with the same checks.
@@ -112,7 +114,7 @@ def vendor(route, url):
     return route.fulfill(status=200, body=f.read_bytes(), headers={**CORS, 'content-type': ctype})
 
 
-def router(mode):
+def router(mode, engine='chromium'):
     def handle(route):
         url = route.request.url
         parts = urlsplit(url)
@@ -132,6 +134,12 @@ def router(mode):
         if url.startswith(HOME):
             rest = url[len(HOME):]
             if mode == 'domain':
+                if engine == 'webkit':
+                    # WebKit sends the follow-up of a fulfilled 301 past the harness to
+                    # the real host, and in CI that page never settled (300 s). The
+                    # request fails here instead: Safari's "Load failed" is the same
+                    # network-level failure. Chromium keeps the real 301.
+                    return route.abort('failed')
                 return route.fulfill(status=301, headers={**CORS, 'location': DOMAIN + rest})
             return serve_repo(route, rest)
         if VENDOR and parts.netloc == 'cdn.jsdelivr.net' and ('maplibre-gl@3.6.2' in url or '@duckdb/duckdb-wasm@1.29.0' in url):
@@ -221,7 +229,7 @@ def run(engine, mode, page_url, expect_base, control=False):
     with sync_playwright() as p:
         browser = getattr(p, engine).launch()
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=engine == 'chromium', has_touch=True)
-        ctx.route('**/*', router(mode))
+        ctx.route('**/*', router(mode, engine))
         page = ctx.new_page()
         errors, crashed = [], []
         page.on('pageerror', lambda e: errors.append(str(e)))
