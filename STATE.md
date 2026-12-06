@@ -2,7 +2,7 @@
 
 - Master: `done`
 - Active scope: `none`
-- Composition: `202612061623 · 202608300453-atlas-v9 · streaming-parquet-bridge → base-path → uk-gazetteer-flyto → substation-intelligence → sld-sandbox → uk-lightning-overlay → uk-offtakers-overlay → pipeline-vicinity-button → vicinity-focus → vicinity-controls-rescue`
+- Composition: `202612062355 · 202608300453-atlas-v9 · streaming-parquet-bridge → base-path → uk-gazetteer-flyto → substation-intelligence → sld-sandbox → uk-lightning-overlay → uk-offtakers-overlay → pipeline-vicinity-button → vicinity-focus → vicinity-controls-rescue → ukpn-secondary-substations → ukpn-secondary-card → satnav-waypoint-map → satnav-field-compass → satnav-field-survey → satnav-offline-plan → satnav-layout-import → satnav-start-walk → g203-compact-dock → g203-compact-panel → drone-view-handoff → sheet-above-dock`
 - Top-level full release copies: `0`
 - Immutable releases under atlas/releases: `8`
 - Active workflows: `9`
