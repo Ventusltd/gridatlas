@@ -20,14 +20,21 @@ the page, through the overlays' own code:
   - the same-origin /uk_renewables_pipeline/ deep link ends at globalgrid2050.com.
 At the domain it also loads the unchanged live atlas/ as a control and requires
 that the REPD row and the offtakers both FAIL there (the defect the preview
-removes; Safari words this failure "Load failed").
+removes; Safari words this failure "Load failed"). Playwright does not route
+the follow-up of a 301 it fulfilled, so in the control the redirected request
+leaves the harness (it fails at the proxy in a sandbox; in CI it reaches the
+live domain, read only). Either way the live overlays refuse it, which is the
+failure being reproduced.
+
+Exit 0 pass, 1 fail, 3 when a check could not run here (for example DuckDB's
+Parquet extension host is unreachable); 3 is never a pass.
 
   python3 tools/custom-domain/base-path-browser.py [chromium|webkit]
 
 GRIDATLAS_VENDOR_DIR (optional, local sandboxes without CDN access): a folder
 holding maplibre-gl.js/.css (npm maplibre-gl@3.6.2 dist), duckdb-esm.mjs (an
 ESM bundle of @duckdb/duckdb-wasm@1.29.0) and the duckdb dist worker/wasm files.
-CI leaves it unset and uses the real CDN. Exit 0 only when every check passes.
+CI leaves it unset and uses the real CDN.
 """
 import hashlib, json, mimetypes, os, pathlib, sys, time
 from urllib.parse import urlsplit
@@ -44,8 +51,11 @@ GEOJSON = HOME + 'data/offtakers_filtered_202610292000.geojson'
 PARQUET = HOME + 'data/repd_projects_202611132345.parquet'
 CORS = {'access-control-allow-origin': '*'}
 PARQUET_REQUESTS = []
+NOT_RUN = []
+EXT_BLOCKED = 'extensions.duckdb.org'
 SIBLING_REQUESTS = []
 SIBLING = 'https://globalgrid2050.com/uk_renewables_pipeline/'
+OLD_SIBLING = 'https://ventusltd.github.io/uk_renewables_pipeline/'
 DEEP = '/uk_renewables_pipeline/v9/data/v9.1/build_manifest.json'
 REPD_POINT = [0.913885, 51.338767]  # Cleve Hill: REPD 6502 (solar) and 7856 (battery) in the pinned Parquet
 REPD_ROW = {'name': 'Cleve Hill Solar Project', 'capacity': 373, 'raw_tech': 'Solar Photovoltaics', 'status': 'operational'}
@@ -101,9 +111,12 @@ def router(mode):
         if url.startswith(SIBLING):
             SIBLING_REQUESTS.append(url)
             return route.fulfill(status=200, json={'stub': 'sibling site, not served by this test'}, headers=CORS)
-        if url.startswith('https://ventusltd.github.io/uk_renewables_pipeline/'):
-            # GitHub Pages sends the user site to globalgrid2050.com
-            return route.fulfill(status=301, headers={**CORS, 'location': 'https://globalgrid2050.com' + parts.path})
+        if url.startswith(OLD_SIBLING):
+            # The old address leaves this path alone; GitHub Pages then redirects the
+            # user site to globalgrid2050.com. That redirect is GitHub's, not this
+            # module's, so the test answers here and only checks the URL asked for.
+            SIBLING_REQUESTS.append(url)
+            return route.fulfill(status=200, json={'stub': 'old address, GitHub Pages redirects it to globalgrid2050.com'}, headers=CORS)
         if url.startswith(DOMAIN):
             return serve_repo(route, parts.path)
         if url.startswith(HOME):
@@ -222,14 +235,25 @@ def check(r, base, mode, tag):
         f.append(f"{tag}: fetch {pr['fetch']}")
     if pr['xhr'] != {'status': 200, 'redirect_check_passes': True}:
         f.append(f"{tag}: xhr {pr['xhr']}")
-    if pr['deep_link'].get('status') != 200 or not str(pr['deep_link'].get('final_url', '')).startswith(SIBLING):
+    deep_want = SIBLING if mode == 'domain' else OLD_SIBLING
+    if pr['deep_link'].get('status') != 200 or not str(pr['deep_link'].get('final_url', '')).startswith(deep_want):
         f.append(f"{tag}: deep link {pr['deep_link']}")
     rp = m['repd']
-    if rp.get('refs') != ['6502', '7856'] or 'REPD 6502' not in rp.get('text', ''):
-        f.append(f'{tag}: lightning REPD row {rp}')
     want = base + 'data/repd_projects_202608290716.parquet'
-    if want not in r['parquet_requests'] or (mode == 'domain' and any(u.startswith(HOME) for u in r['parquet_requests'])):
-        f.append(f"{tag}: DuckDB did not read {want}: {r['parquet_requests']}")
+    if EXT_BLOCKED in str(rp.get('error', '')):
+        # DuckDB-WASM loads its Parquet extension from extensions.duckdb.org before
+        # it reads any file. Where that host is unreachable (this sandbox) the REPD
+        # row cannot be proved here: recorded as not run, never as a pass.
+        sql = (m.get('counts') or {}).get('sql')
+        NOT_RUN.append(f'{tag}: lightning REPD row DuckDB step not run here ({EXT_BLOCKED} unreachable); '
+                       f'manifest fetch passed the overlay redirect check; SQL rewrites seen: {sql}')
+        if mode == 'domain' and not sql:
+            f.append(f'{tag}: the REPD SQL was not rewritten to the derived base: {m.get("counts")}')
+    else:
+        if rp.get('refs') != ['6502', '7856'] or 'REPD 6502' not in rp.get('text', ''):
+            f.append(f'{tag}: lightning REPD row {rp}')
+        if want not in r['parquet_requests'] or (mode == 'domain' and any(u.startswith(HOME) for u in r['parquet_requests'])):
+            f.append(f"{tag}: DuckDB did not read {want}: {r['parquet_requests']}")
     off = m['offtakers']
     if off.get('error') or not off.get('dots'):
         f.append(f'{tag}: offtakers {off}')
@@ -262,8 +286,12 @@ def main():
     print(json.dumps(results, indent=1))
     for f in failures:
         print('FAIL', f)
-    print(('PASS' if not failures else 'FAIL') + f' base-path browser {engine} 390x844: {len(cases)} addresses + 1 control, {len(failures)} failure(s)')
-    sys.exit(1 if failures else 0)
+    for n in NOT_RUN:
+        print('NOT RUN', n)
+    verdict = 'FAIL' if failures else 'INCOMPLETE' if NOT_RUN else 'PASS'
+    print(f'{verdict} base-path browser {engine} 390x844: {len(cases)} addresses + 1 control, {len(failures)} failure(s), {len(NOT_RUN)} check(s) not run')
+    # 0 pass; 1 fail; 3 could not run every check from here (never a pass)
+    sys.exit(1 if failures else 3 if NOT_RUN else 0)
 
 
 if __name__ == '__main__':
