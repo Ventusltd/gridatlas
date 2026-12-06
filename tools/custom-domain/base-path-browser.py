@@ -41,7 +41,7 @@ holding maplibre-gl.js/.css (npm maplibre-gl@3.6.2 dist), duckdb-esm.mjs (an
 ESM bundle of @duckdb/duckdb-wasm@1.29.0) and the duckdb dist worker/wasm files.
 CI leaves it unset and uses the real CDN.
 """
-import hashlib, json, mimetypes, os, pathlib, sys, time
+import hashlib, json, mimetypes, os, pathlib, subprocess, sys, time
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
@@ -247,7 +247,7 @@ def run(engine, mode, page_url, expect_base, control=False):
 
 def check(r, base, mode, tag, gen=GEN):
     f = []
-    if 'error' in r or r['crashed']:
+    if 'error' in r or r.get('crashed'):
         return [f"{tag}: page did not finish: {r.get('error')} crashed={r['crashed']}"]
     c, pr, m = r['composed'], r['probe'], r['modules']
     if c['failed'] or c['gen'] != gen or c['loaded'] != 10:
@@ -283,7 +283,30 @@ def check(r, base, mode, tag, gen=GEN):
     return f
 
 
+CASE_TIMEOUT = 300  # seconds per page, hard: a hung browser cannot hold the run
+
+
+def run_isolated(engine, mode, url, base, control=False):
+    """One page in its own process, so a hung engine is killed, not waited on."""
+    args = [sys.executable, __file__, '--case', json.dumps([engine, mode, url, base, control])]
+    t0 = time.time()
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=CASE_TIMEOUT)
+        r = json.loads(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 else {
+            'engine': engine, 'mode': mode, 'page': url, 'control': control, 'crashed': False,
+            'error': f'case process exit {p.returncode}: {p.stderr.strip()[-300:]}'}
+    except subprocess.TimeoutExpired:
+        r = {'engine': engine, 'mode': mode, 'page': url, 'control': control, 'crashed': False,
+             'error': f'page did not finish within {CASE_TIMEOUT} s (process killed)'}
+    print(f'{engine} {mode} {urlsplit(url).path}: {time.time() - t0:.0f} s', file=sys.stderr, flush=True)
+    return r
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == '--case':
+        engine, mode, url, base, control = json.loads(sys.argv[2])
+        print(json.dumps(run(engine, mode, url, base, control=control)))
+        return
     engine = sys.argv[1] if len(sys.argv) > 1 else 'chromium'
     results, failures = [], []
     cases = [
@@ -294,19 +317,17 @@ def main():
     if 'base-path' in live['cartridge_order']:
         cases += [('home', HOME + 'atlas/', HOME, live['generation']), ('domain', DOMAIN + 'atlas/', DOMAIN, live['generation'])]
     for mode, url, base, *gen in cases:
-        t0 = time.time()
-        r = run(engine, mode, url, base)
-        print(f'{engine} {mode} {urlsplit(url).path}: {time.time() - t0:.0f} s', file=sys.stderr, flush=True)
+        r = run_isolated(engine, mode, url, base)
         results.append(r)
         failures += check(r, base, mode, f'{engine} {mode} {urlsplit(url).path}', *gen)
-    control = run(engine, 'domain', DOMAIN + f'atlas/v/{CONTROL_GEN}/', DOMAIN, control=True)
+    control = run_isolated(engine, 'domain', DOMAIN + f'atlas/v/{CONTROL_GEN}/', DOMAIN, control=True)
     control['note'] = 'V9.197 without the module at the domain: the REPD row and the offtakers are expected to fail'
     if (control.get('composed') or {}).get('gen') != CONTROL_GEN:
         failures.append(f"control did not compose V9.197: {control.get('composed')}")
     results.append(control)
     m = control.get('modules') or {}
     rp, off = m.get('repd') or {}, m.get('offtakers') or {}
-    if 'error' in control or control['crashed']:
+    if 'error' in control or control.get('crashed'):
         failures.append(f"control did not finish: {control.get('error')}")
     else:
         if not rp.get('error') or 'unavailable' not in rp.get('text', ''):
