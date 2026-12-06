@@ -59,6 +59,10 @@ CORS = {'access-control-allow-origin': '*'}
 PARQUET_REQUESTS = []
 NOT_RUN = []
 EXT_BLOCKED = 'extensions.duckdb.org'
+# Sandbox mode without a vendored Parquet extension: DuckDB cannot read Parquet at
+# all (it fails or waits out the overlay's 15 s limit), so a REPD row error there
+# is "not run", never a pass. CI (no vendor folder) must pass outright.
+NO_LOCAL_EXT = bool(VENDOR) and not any(pathlib.Path(VENDOR).glob('*parquet.duckdb_extension.wasm'))
 SIBLING_REQUESTS = []
 SIBLING = 'https://globalgrid2050.com/uk_renewables_pipeline/'
 OLD_SIBLING = 'https://ventusltd.github.io/uk_renewables_pipeline/'
@@ -254,7 +258,7 @@ def check(r, base, mode, tag, gen=GEN):
         f.append(f"{tag}: deep link {pr['deep_link']}")
     rp = m['repd']
     want = base + 'data/repd_projects_202608290716.parquet'
-    if EXT_BLOCKED in str(rp.get('error', '')):
+    if EXT_BLOCKED in str(rp.get('error', '')) or (NO_LOCAL_EXT and rp.get('error')):
         # DuckDB-WASM loads its Parquet extension from extensions.duckdb.org before
         # it reads any file. Where that host is unreachable (this sandbox) the REPD
         # row cannot be proved here: recorded as not run, never as a pass.
