@@ -893,8 +893,8 @@
    "slot": "after-cartridge",
    "after": "vicinity-controls-rescue",
    "path": "./modules/202612061920-drone-view-handoff.js",
-   "sha256": "6df1287f5a658e5fbbb1758011ba61c834ce60e38d1bad731bd5cd0b7c9c09ba",
-   "bytes": 12181,
+   "sha256": "e6e325c926f13182d8d1c244164ba99e0f72a2e296f8528c665c4be56842ac1c",
+   "bytes": 14485,
    "byte_budget": 16000,
    "immutable_shell_modified": false,
    "capabilities": [
@@ -982,7 +982,7 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Development preview: the live V9.197 composition (202611222343) byte for byte, plus one additive module after vicinity-controls-rescue. It adds one line, \"Open in Drone View (3D)\", to every map card and one item, \"Open this view in Drone View (3D)\", to the View menu. The link is the navigate contract's hand-off address for the card's own point or the map centre, at this map's zoom. No pinned cartridge, shell or data file changed; no request, no storage, no new map button. Not production: atlas/current.json is unchanged.",
+ "composition_note": "Development preview: the live V9.197 composition (202611222343) byte for byte, plus one additive module after vicinity-controls-rescue. It adds one control to every map card (\"3D\" in the card's own bar when it has one, so a card minimised to its bar still shows it; otherwise one line, \"Open in Drone View (3D)\") and one item, \"Open this view in Drone View (3D)\", to the View menu. The link is the navigate contract's hand-off address for the card's own point or the map centre, at this map's zoom. No pinned cartridge, shell or data file changed; no request, no storage, no new map button. Not production: atlas/current.json is unchanged.",
  "superseded_generation": null,
  "candidate_predecessor": "202611222343",
  "loader": "v2",

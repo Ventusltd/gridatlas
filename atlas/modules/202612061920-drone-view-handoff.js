@@ -4,8 +4,9 @@
 
    The way from GridAtlas into Drone View (the 3D survey of a local window, cosmic repository) at the same place.
    No new button on the map. It lives where the reader already is:
-     on every map card (a project, a substation, a searched place, an arrival): one line, "Open in Drone View (3D)",
-       for the card's own point;
+     on every map card (a project, a substation, a searched place, an arrival), one control for the card's own point:
+       "3D" in the card's own bar when it has one, because on a phone a card arrives minimised to that bar; otherwise
+       one line in the card, "Open in Drone View (3D)". The bar's "3D" carries those words as its name;
      in the View menu: one item, "Open this view in Drone View (3D)", for the centre of the map.
    It reads the map and builds one address. It fetches nothing, stores nothing, adds no unload listener (so the
    browser's Back can hand this map back as it was) and changes no other cartridge's bytes.
@@ -16,7 +17,8 @@
      latitude, longitude  6 decimals, about 0.1 m: the card's own point (the popup's anchor), or the map centre.
      zoom                 this map's zoom, 3 to 18, two decimals. Drone View lands where the same ground fills its screen.
      node                 repd:<reference>, only when this page's own address names that REPD reference and the card
-                          prints it. No other identity is claimed; unknown is left out, never written as zero.
+                          prints it or stands on the very point that address gives for it (to 5 decimals, about
+                          1 m). No other identity is claimed; unknown is left out, never written as zero.
      source_app           gridatlas.
    Nothing about the reader or the device is in it. The place travels in the query string, as GridAtlas's own deep
    links do, so the host that serves Drone View sees it in the request, as a tile host sees a tile.
@@ -33,7 +35,7 @@
 
   const SCHEMA = 'gridatlas.drone-view-handoff.v1', GENERATION = '202612061920';
   const DRONE_VIEW = 'https://code.globalgrid2050.com/explore-code/pilot/';   // gridnav-core.js:330
-  const CARD_LABEL = 'Open in Drone View (3D)', VIEW_LABEL = 'Open this view in Drone View (3D)';
+  const CARD_LABEL = 'Open in Drone View (3D)', BAR_LABEL = '3D', VIEW_LABEL = 'Open this view in Drone View (3D)';
   const HINT = 'Drone View opens in a hover, looking at this point, where the same ground fills the screen.';
   const NOT_READY = 'The map is not ready yet, so there is no place to open. Try again in a moment.';
   const ITEM_ID = 'gridatlas-drone-view-handoff', BAR_ID = 'gridatlas-menu-bar', MARK = 'data-gm-drone-view';
@@ -77,19 +79,22 @@
     try { const centre = map.getCenter() || {}; return { lat: number(centre.lat), lon: number(centre.lng), zoom: mapZoom() }; }
     catch (error) { return null; }
   }
-  // The REPD reference this page's own address names, as a contract node id, when the card prints that reference too.
-  function repdNode(content) {
-    let ref = '';
-    try { ref = String(new URLSearchParams(W.location.search).get('repd_ref') || '').trim(); } catch (error) { return null; }
+  // The REPD reference this page's own address names, as a contract node id: when the card prints that reference too,
+  // or stands on the very point the address gives for it. Any other card on the page claims nothing.
+  function repdNode(content, at) {
+    let query = null, ref = '';
+    try { query = new URLSearchParams(W.location.search); ref = String(query.get('repd_ref') || '').trim(); } catch (error) { return null; }
     if (!REPD_REF.test(ref) || !content) return null;
-    const printed = new RegExp('(^|[^A-Za-z0-9-])REPD\\s+' + ref + '($|[^A-Za-z0-9-])').test(String(content.textContent || ''));
-    return printed ? 'repd:' + ref : null;
+    if (new RegExp('(^|[^A-Za-z0-9-])REPD\\s+' + ref + '($|[^A-Za-z0-9-])').test(String(content.textContent || ''))) return 'repd:' + ref;
+    const lat = number(query.get('latitude')), lon = number(query.get('longitude'));
+    const same = at && usablePlace(lat, lon) && round(number(at.lat), 5) === round(lat, 5) && round(number(at.lng), 5) === round(lon, 5);
+    return same ? 'repd:' + ref : null;
   }
   function cardView(popup, content) {
     try {
       const at = popup && typeof popup.getLngLat === 'function' ? popup.getLngLat() : null;
       if (!at) return null;
-      return { lat: number(at.lat), lon: number(at.lng), zoom: mapZoom(), node: repdNode(content) };
+      return { lat: number(at.lat), lon: number(at.lng), zoom: mapZoom(), node: repdNode(content, at) };
     } catch (error) { return null; }
   }
 
@@ -115,27 +120,49 @@
   const CARD_STYLE = 'display:block;min-height:44px;line-height:44px;margin:6px 0 0;padding:0 2px;border-top:1px solid #19343b;'
     + 'color:#8de5dc;font:12px/44px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em;text-decoration:none;'
     + 'white-space:nowrap;cursor:pointer;touch-action:manipulation';
+  // in the card's bar: the size and the look of the bar's own two controls
+  const BAR_STYLE = 'display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:44px;height:44px;'
+    + 'box-sizing:border-box;padding:0 8px;border:1px solid #2f6f75;border-radius:3px;background:#050a0d;color:#8de5dc;'
+    + 'font:bold 13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;text-decoration:none;cursor:pointer;'
+    + 'touch-action:manipulation';
   const watched = typeof WeakSet === 'function' ? new WeakSet() : null;
+  // The bar a cartridge gives a card (grip, title, minimise, close). On a phone the card arrives minimised to it.
+  function cardBar(content) {
+    const bar = content.querySelector('.gridatlas-card-bar');
+    return bar && bar.parentNode === content ? bar : null;
+  }
+  function makeLink(popup, content, inBar) {
+    const link = D.createElement('a');
+    link.setAttribute(MARK, 'card');
+    if (inBar) { link.setAttribute('role', 'button'); link.setAttribute('aria-label', CARD_LABEL); }
+    link.setAttribute('style', inBar ? BAR_STYLE : CARD_STYLE);
+    link.textContent = inBar ? BAR_LABEL : CARD_LABEL;
+    // a tap on the link is not a tap on the map under the card, and not the start of a drag of the card
+    ['click', 'pointerdown', 'mousedown', 'touchstart', 'dblclick'].forEach(type => link.addEventListener(type, event => event.stopPropagation()));
+    arm(link, () => cardView(popup, content));
+    return link;
+  }
+  // One control a card: in its bar when it has one, else one line at the end of what the card holds. A card that is
+  // written again (setHTML), or given its bar later, is put right once; nothing is moved twice, so no observer loop.
   function dress(popup) {
     const box = popup && typeof popup.getElement === 'function' ? popup.getElement() : null;
     const content = box && box.querySelector ? box.querySelector('.maplibregl-popup-content') : null;
-    if (!content || content.querySelector('[' + MARK + '="card"]')) return false;
-    const link = D.createElement('a');
-    link.setAttribute(MARK, 'card');
-    link.setAttribute('style', CARD_STYLE);
-    link.textContent = CARD_LABEL;
-    // a tap on the link is not a tap on the map under the card
-    ['click', 'pointerdown', 'mousedown', 'touchstart', 'dblclick'].forEach(type => link.addEventListener(type, event => event.stopPropagation()));
-    arm(link, () => cardView(popup, content));
-    content.appendChild(link);             // a direct child: a minimised card hides it with the rest of its body
-    state.cards_dressed += 1;
-    // A card that is written again (setHTML) loses the line; put it back once, never move it, so no observer loop.
+    if (!content) return false;
+    const bar = cardBar(content), marks = content.querySelectorAll('[' + MARK + '="card"]');
+    let inBar = null, inBody = null;
+    for (let i = 0; i < marks.length; i += 1) { if (bar && marks[i].parentNode === bar) inBar = marks[i]; else inBody = marks[i]; }
+    let changed = false;
+    if (bar) {
+      if (!inBar) { bar.insertBefore(makeLink(popup, content, true), bar.querySelector('.min')); changed = true; }
+      if (inBody && inBody.parentNode) inBody.parentNode.removeChild(inBody);   // the bar's control stands for it
+    } else if (!inBody) { content.appendChild(makeLink(popup, content, false)); changed = true; }
+    if (changed) state.cards_dressed += 1;
     if (watched && !watched.has(content) && typeof MutationObserver === 'function') {
       watched.add(content);
       new MutationObserver(() => { try { if (content.isConnected !== false) dress(popup); } catch (error) { note(error); } })
         .observe(content, { childList: true });
     }
-    return true;
+    return changed;
   }
   function watchCards() {
     const Popup = W.maplibregl && W.maplibregl.Popup;
@@ -181,7 +208,7 @@
   }
 
   NS.droneViewHandoff = Object.freeze({
-    schema: SCHEMA, generation: GENERATION, drone_view: DRONE_VIEW, labels: Object.freeze({ card: CARD_LABEL, view: VIEW_LABEL }),
+    schema: SCHEMA, generation: GENERATION, drone_view: DRONE_VIEW, labels: Object.freeze({ card: CARD_LABEL, bar: BAR_LABEL, view: VIEW_LABEL }),
     droneViewUrl, mapView, state: () => ({ ...state, errors: state.errors.slice() })
   });
 

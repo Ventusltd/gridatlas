@@ -9,9 +9,12 @@
 //                 (COSMIC_GRIDNAV_CORE=<path to tools/explore/theme/gridnav-core.js>; nothing is copied from it).
 //   the place     a card's link names the card's own point; the View item names the centre of the map.
 //   honesty       unknown is left out, never zero; the REPD reference only when this page's address names it and
-//                 the card prints it; nothing else about the page, the reader or the device.
-//   manners       one line per card, put back once when a card is written again; one View item; no unload listener,
-//                 no storage, no request; another cartridge's card never fails because of this one.
+//                 the card prints it or stands on the point that address gives; nothing else about the page, the
+//                 reader or the device.
+//   manners       one control per card: "3D" in the card's own bar when it has one (a card minimised to its bar
+//                 still shows it), else one line in the card; put right once when a card is written again or is
+//                 given its bar later; one View item; no unload listener, no storage, no request; another
+//                 cartridge's card never fails because of this one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -30,6 +33,8 @@ const CLEVE_HILL = { lat: 51.338767, lon: 0.913885 };   // REPD 6502, data/repd_
 class El {
   constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.listeners = {}; this.parentNode = null; this._text = ''; this.style = {}; this.isConnected = true; }
   appendChild(kid) { kid.parentNode = this; this.kids.push(kid); this._changed(); return kid; }
+  insertBefore(kid, ref) { kid.parentNode = this; const i = ref ? this.kids.indexOf(ref) : -1; if (i < 0) this.kids.push(kid); else this.kids.splice(i, 0, kid); this._changed(); return kid; }
+  removeChild(kid) { const i = this.kids.indexOf(kid); if (i >= 0) { this.kids.splice(i, 1); kid.parentNode = null; this._changed(); } return kid; }
   clear() { this.kids = []; this._text = ''; this._changed(); }
   _changed() { for (const fn of (this.observers || [])) fn(); }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
@@ -92,6 +97,15 @@ function page({ search = '', menu = true, library = true, map = { lat: 53.575543
   return { window, document, body, view, title, timers, listened, observers, Popup, map: theMap, load, api: () => window.__GRIDATLAS_MODULES__.droneViewHandoff,
     tick(n = 1) { for (let i = 0; i < n; i++) timers.slice().forEach(fn => fn && fn()); },
     lines: el => el.querySelectorAll('[data-gm-drone-view="card"]') };
+}
+
+// The bar the live composition gives a card (atlas/modules/202611222130-sld-without-layout.js addCardBar):
+// grip, title, spacer, minimise, close, inserted as the first child of the card.
+function giveBar(card) {
+  const bar = new El('div'); bar.className = 'gridatlas-card-bar';
+  for (const [tag, cls] of [['span', 'grip'], ['span', 'label'], ['span', 'spacer'], ['button', 'min'], ['button', 'close']]) bar.appendChild(new El(tag)).className = cls;
+  card.content.insertBefore(bar, card.content.kids[0] || null);
+  return bar;
 }
 
 /* ------------------------------------------------------------------ the contract's link, written out independently */
@@ -193,7 +207,41 @@ test('a card written again keeps exactly one line; the wrap is installed once; a
   assert.deepEqual(Array.from(first.state().errors), ['not ours']);   // noted, not thrown
 });
 
-test('the REPD reference goes out only when this page names it and the card prints it', () => {
+test('a card with a bar carries the control in the bar, so a card minimised to its bar still shows it', () => {
+  const p = page();
+  const card = new p.Popup().setLngLat([0.913885, 51.338767]).setHTML('Cleve Hill Solar Park Substation').addTo(p.map);
+  assert.equal(p.lines(card.box).length, 1); assert.equal(p.lines(card.box)[0].parentNode, card.content);   // no bar yet: one line in the card
+  const bar = giveBar(card);                                            // the live composition adds the bar after the card opens
+  let controls = p.lines(card.box);
+  assert.equal(controls.length, 1);                                     // still one control, and it moved to the bar
+  const link = controls[0];
+  assert.equal(link.parentNode, bar);
+  assert.deepEqual(bar.kids.map(k => k.className || k.getAttribute('data-gm-drone-view')), ['grip', 'label', 'spacer', 'card', 'min', 'close']);
+  assert.equal(link.tag, 'a'); assert.equal(link.textContent, '3D');
+  assert.equal(link.getAttribute('aria-label'), 'Open in Drone View (3D)'); assert.equal(link.getAttribute('role'), 'button');   // its name says what happens
+  assert.match(link.getAttribute('style'), /min-width:44px;height:44px/); assert.equal(link.getAttribute('target'), null);
+  assert.equal(link.getAttribute('href'), contractLink({ ...CLEVE_HILL, zoom: 14.237 }));
+  assert.equal(link.fire('pointerdown').stopped, true);                 // a touch on it does not start a drag of the card
+  p.map.state = { lat: 55, lng: -3, zoom: 9.5 }; link.fire('touchstart');
+  assert.equal(link.getAttribute('href'), contractLink({ ...CLEVE_HILL, zoom: 9.5 }));
+  // written again: the body is cleared, bar and all; the line comes back, and moves to the new bar when it arrives
+  card.setHTML('Cleve Hill Solar Park Substation, measured');
+  assert.equal(p.lines(card.box).length, 1); assert.equal(p.lines(card.box)[0].parentNode, card.content);
+  const bar2 = giveBar(card);
+  assert.equal(p.lines(card.box).length, 1); assert.equal(p.lines(card.box)[0].parentNode, bar2); assert.equal(p.lines(card.box)[0].textContent, '3D');
+  card.content.appendChild(new El('div')).textContent = 'a block another cartridge adds later';
+  assert.equal(p.lines(card.box).length, 1); assert.equal(p.lines(card.box)[0].parentNode, bar2);
+  // a card that has its bar before it is shown: the bar's control at once, no line in the body
+  const ready = new p.Popup().setLngLat({ lng: -1.0894264, lat: 53.5755438 }).setHTML('Thorpe Marsh Substation'); const bar3 = giveBar(ready); ready.addTo(p.map);
+  assert.equal(p.lines(ready.box).length, 1); assert.equal(p.lines(ready.box)[0].parentNode, bar3);
+  // a bar with no minimise control: the control goes last
+  const odd = new p.Popup().setLngLat([0.9, 51.3]).setHTML('x'); const bar4 = new El('div'); bar4.className = 'gridatlas-card-bar'; odd.content.insertBefore(bar4, odd.content.kids[0]); odd.addTo(p.map);
+  assert.equal(p.lines(odd.box).length, 1); assert.equal(bar4.kids[bar4.kids.length - 1], p.lines(odd.box)[0]);
+  assert.deepEqual(Array.from(p.api().state().errors), []);
+  assert.equal(p.api().labels.bar, '3D'); assert.equal(p.api().labels.card, 'Open in Drone View (3D)');
+});
+
+test('the REPD reference goes out only when this page names it and the card prints it or stands on its point', () => {
   const p = page({ search: '?repd_ref=6502&latitude=51.338767&longitude=0.913885&zoom=12&technology=solar&project=Someone%27s%20words' });
   const project = new p.Popup().setLngLat([0.913885, 51.338767]).setHTML('Cleve Hill Solar Project · REPD 6502 · checking the active-register snapshot').addTo(p.map);
   const href = p.lines(project.box)[0].getAttribute('href');
@@ -201,6 +249,20 @@ test('the REPD reference goes out only when this page names it and the card prin
   assert.doesNotMatch(href, /Someone|words|technology|project=|solar/);   // nothing else of this page's address is carried
   const other = new p.Popup().setLngLat([0.9404896, 51.3381981]).setHTML('Cleve Hill 400kV Substation · REPD 65021 nearby · 6502 m').addTo(p.map);
   assert.equal(p.lines(other.box)[0].getAttribute('href'), contractLink({ lat: 51.3381981, lon: 0.9404896, zoom: 14.237 }));   // another card: no reference claimed
+  // a card that does not print the reference but stands on the very point this page's address gives for it (to 5 decimals)
+  const silent = new p.Popup().setLngLat([0.9138851, 51.3387669]).setHTML('Cleve Hill Solar Project · Solar Photovoltaics · 373 MW').addTo(p.map);
+  assert.equal(p.lines(silent.box)[0].getAttribute('href'), contractLink({ lat: 51.3387669, lon: 0.9138851, zoom: 14.237, node: 'repd:6502' }));
+  const near = new p.Popup().setLngLat([0.913885, 51.339037]).setHTML('Something 30 m to the north').addTo(p.map);
+  assert.doesNotMatch(p.lines(near.box)[0].getAttribute('href'), /node=/);
+  // an address with the reference and no point: only a card that prints the reference carries it
+  const bare = page({ search: '?repd_ref=6502' });
+  const there = new bare.Popup().setLngLat([0.913885, 51.338767]).setHTML('Cleve Hill Solar Project').addTo(bare.map);
+  assert.doesNotMatch(bare.lines(there.box)[0].getAttribute('href'), /node=/);
+  for (const search of ['?repd_ref=6502&latitude=&longitude=', '?repd_ref=6502&latitude=0&longitude=0']) {   // an empty point is no point, and 0, 0 is nowhere
+    const nought = page({ search });
+    const origin = new nought.Popup().setLngLat([0.000004, 0.000004]).setHTML('x').addTo(nought.map);        // rounds to 0, 0 at 5 decimals
+    assert.equal(nought.lines(origin.box)[0].getAttribute('href'), contractLink({ lat: 0.000004, lon: 0.000004, zoom: 14.237 }));
+  }
   const bad = page({ search: '?repd_ref=65%2002%3Cb%3E' });
   const card = new bad.Popup().setLngLat([0.913885, 51.338767]).setHTML('REPD 65 02<b>').addTo(bad.map);
   assert.doesNotMatch(bad.lines(card.box)[0].getAttribute('href'), /node=/);

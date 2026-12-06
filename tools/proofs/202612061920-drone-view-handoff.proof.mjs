@@ -76,6 +76,13 @@ for (const line of [
 assert.ok(search.includes('window.__GRIDATLAS_V9_MAP__ = instance;'), 'the search cartridge no longer publishes the map');
 assert.ok(search.includes('locationPopup = new window.maplibregl.Popup('), 'the searched-place card is no longer a map popup');
 assert.ok(sld.includes('arrivalFallbackPopup = new gl.Popup('), 'the arrival card is no longer a map popup');
+// The card's own bar, where this module puts "3D": its class, its minimise control, and that on a phone a card
+// arrives minimised to that bar (which is why the control is there and not in the card's body).
+for (const line of [
+  "bar.className = 'gridatlas-card-bar';", '+ \'<button type="button" class="min" title="Minimise">&minus;</button>\'',
+  'content.insertBefore(bar, content.firstChild);', "if (event.target.closest('button')) return;",
+  "if (arriveMinimised) popup.classList.add('gridatlas-min');", 'try { return Boolean(sheetTarget()); } catch (_) { return false; }'
+]) assert.ok(sld.includes(line), 'sld-sandbox no longer has: ' + line);
 // The deep-link reader that Drone View's link into GridAtlas is written for (cosmic theme/pilot-fuse.js cites these).
 for (const line of [
   "const rawLon = q.get('longitude');", "const rawLat = q.get('latitude');", "let name = q.get('project') || 'Deep-linked project';",
@@ -87,7 +94,7 @@ for (const line of [
 const t = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tools/drone-view-handoff/handoff.test.mjs'], { encoding: 'utf8' });
 assert.equal(t.status, 0, t.stdout + t.stderr);
 const count = name => Number(new RegExp('^# ' + name + ' (\\d+)$', 'm').exec(t.stdout)?.[1]);
-assert.ok(count('pass') >= 8 && count('fail') === 0, t.stdout);
+assert.ok(count('pass') >= 9 && count('fail') === 0, t.stdout);
 
 console.log('Drone View hand-off preview ' + gen + ': ' + a.cartridges.length + ' cartridges hash-verified (' + (a.cartridges.length - 1)
   + ' from V9.197, 1 added, ' + added.bytes + ' B); loader v2; unit suite ' + count('pass') + ' pass, ' + count('skipped') + ' skipped; ' + production + '.');
