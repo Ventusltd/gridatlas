@@ -1,0 +1,95 @@
+{
+ "schema": "gridatlas.line-points-release.v1",
+ "release": "202612061900",
+ "status": "public data snapshot, not live",
+ "purpose": "For every line section of the atlas-v9 line files mapped as an overhead line, its mapped points in order, as the source has them, keyed by row. A side file: the line files are not copied or changed.",
+ "what_a_point_is": "A point is a mapped vertex (node) of an OpenStreetMap way tagged power=line, in the order the way lists them. On an overhead line such a vertex is usually a tower or pole, but this file does not say so: the node's own tags (power=tower, power=pole) are not in the source extract, so a point here is not a surveyed or tagged tower. No point is added, moved or inferred, and nothing lies between two points.",
+ "licence": "ODbL 1.0",
+ "attribution": "Contains OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); this file is an ODbL derivative database.",
+ "source": {
+  "repository": "Ventusltd/globalgrid2050",
+  "commit": "bec6cdd6af5aa0fa7a8c7abaf3a1f57dfbe851bc",
+  "directory": "repd_grid_atlasv7/data",
+  "extract_rule": "repd_grid_atlasv7/scripts/fetch_grid_datav6.py:13-14 way[\"power\"=\"line\"] | way[\"power\"=\"cable\"] (Overpass, out geom)",
+  "upstream": "OpenStreetMap via the Overpass API, as extracted for GridAtlas v7"
+ },
+ "applies_to_release": "atlas/releases/202608300453-atlas-v9",
+ "companion": "data/line-tags/202612061840",
+ "built_by": "tools/release-data/line-tags/points.py",
+ "rebuild": "python3 tools/release-data/line-tags/points.py --v7-repo <clone of Ventusltd/globalgrid2050> --check data/line-points/202612061900",
+ "consumers_switch_over": "in later work; nothing reads this release yet",
+ "files": [
+  {
+   "path": "grid_132kv.points.json",
+   "bytes": 797190,
+   "sha256": "a2d3f1d77d0c15efe4d8ec76d832a586a61dd08d0a337115af85b9f02c0e5b11"
+  },
+  {
+   "path": "grid_220kv.points.json",
+   "bytes": 4755,
+   "sha256": "20385a2a9c060f27875b6a7d85b90643bf094837ed3c5c3ce3229004ca1819fc"
+  },
+  {
+   "path": "grid_275kv.points.json",
+   "bytes": 274484,
+   "sha256": "d3140ad19a5fa9e45cb1cdb6f3ed990854e4cbda6f7633fd5d94448cea19220b"
+  },
+  {
+   "path": "grid_400kv.points.json",
+   "bytes": 445500,
+   "sha256": "bd72bf44c672dac3b2288a955c975fec741128f70f64e8fd1f931ab98d1ad6fb"
+  },
+  {
+   "path": "grid_66kv.points.json",
+   "bytes": 170985,
+   "sha256": "57fb2534c0c082f0ce73c5206c740ec33985c5b4d89622f57a4f218182f79cda"
+  }
+ ],
+ "summary": [
+  {
+   "kv": 66,
+   "file": "grid_66kv.points.json",
+   "features": 1171,
+   "overhead_rows": 757,
+   "rows_unknown_geometry": 0,
+   "points": 13600,
+   "rows_not_overhead": 414
+  },
+  {
+   "kv": 132,
+   "file": "grid_132kv.points.json",
+   "features": 6227,
+   "overhead_rows": 4782,
+   "rows_unknown_geometry": 0,
+   "points": 60405,
+   "rows_not_overhead": 1445
+  },
+  {
+   "kv": 220,
+   "file": "grid_220kv.points.json",
+   "features": 126,
+   "overhead_rows": 52,
+   "rows_unknown_geometry": 0,
+   "points": 159,
+   "rows_not_overhead": 74
+  },
+  {
+   "kv": 275,
+   "file": "grid_275kv.points.json",
+   "features": 2935,
+   "overhead_rows": 2570,
+   "rows_unknown_geometry": 0,
+   "points": 20059,
+   "rows_not_overhead": 365
+  },
+  {
+   "kv": 400,
+   "file": "grid_400kv.points.json",
+   "features": 4106,
+   "overhead_rows": 3691,
+   "rows_unknown_geometry": 0,
+   "points": 33264,
+   "rows_not_overhead": 415
+  }
+ ]
+}
