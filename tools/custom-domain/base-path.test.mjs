@@ -46,8 +46,12 @@ function load(page) {
 }
 
 /* Every home-absolute URL a runtime JS file requests, from the inventory. */
-const keyUrls = [...new Set(inventory().findings.filter(f => f.kind === 'home-absolute').map(f => f.value))].sort();
-const liveUrls = [...new Set(inventory().findings.filter(f => f.kind === 'home-absolute' && f.compositions.includes('live')).map(f => f.value))].sort();
+/* The base-path module itself names the old prefix (its HOME constant and its
+   comments) but requests nothing from it, so it is left out. That matters once
+   it is promoted into the live composition. */
+const requested = inventory().findings.filter(f => f.kind === 'home-absolute' && f.file !== 'atlas/modules/202612060240-base-path.js');
+const keyUrls = [...new Set(requested.map(f => f.value))].sort();
+const liveUrls = [...new Set(requested.filter(f => f.compositions.includes('live')).map(f => f.value))].sort();
 
 test('inventory finds the live data URLs that depend on the old base', () => {
   assert.ok(liveUrls.length >= 7, `expected the live REPD, offtakers and data-centre URLs, got ${liveUrls.length}`);
