@@ -12,7 +12,16 @@ const approved195=['202611222130','202611222325','202611222343','202611280016','
  const active=live.cartridges.find(x=>x.id===id),approved=candidate.cartridges.find(x=>x.id===id);
  return active&&approved&&active.sha256===approved.sha256;
 });
-assert.ok(['202611161720',gen].includes(live.generation)||approved195,'later live may carry V9.194 only with both approved exact cartridge pins');
+/* V9.216 plus base-path and the Drone View hand-off (live 202612062305): the V9.194 button with the V9.200 owner it was
+   integrated with in the V9.216 preview 202612040127, both pinned exactly to that preview, and that owner still
+   provides the vicinity entry the button opens. */
+const v216=JSON.parse(fs.readFileSync(path.join(root,'atlas/v/202612040127/current.json'),'utf8'));
+const approved216=live.generation==='202612062305'&&['pipeline-vicinity-button','uk-offtakers-overlay'].every(id=>{
+ const active=live.cartridges.find(x=>x.id===id),approved=v216.cartridges.find(x=>x.id===id);
+ return active&&approved&&active.sha256===approved.sha256;
+})&&live.cartridges.find(x=>x.id==='pipeline-vicinity-button').sha256===candidate.cartridges.find(x=>x.id==='pipeline-vicinity-button').sha256
+ &&/openProjectVicinity/.test(fs.readFileSync(path.resolve(root,'atlas',live.cartridges.find(x=>x.id==='uk-offtakers-overlay').path),'utf8'));
+assert.ok(['202611161720',gen].includes(live.generation)||approved195||approved216,'later live may carry V9.194 only with both approved exact cartridge pins');
 if(live.generation===gen||approved195)for(const c of candidate.cartridges.filter(x=>!approved195||x.id!=='sld-sandbox')){
  const active=live.cartridges.find(x=>x.id===c.id);
  assert.ok(active&&active.sha256===c.sha256,'promoted '+c.id+' must have exact candidate SHA');

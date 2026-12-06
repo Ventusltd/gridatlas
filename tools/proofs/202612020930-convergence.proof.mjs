@@ -16,7 +16,10 @@ assert.deepEqual(m.shell,p.shell);assert.deepEqual(m.last_known_green,p.last_kno
 assert.deepEqual(m.runtime_dependency_pins,p.runtime_dependency_pins);
 assert.deepEqual(read(route+'/index.html'),read('atlas/v/'+old+'/index.html'));
 const pointer=read('atlas/current.json');
-assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
+/* Production when this preview was cut: the V9.197 pointer blob. Production has since moved, each time with its own
+   proofs: 202612061623 (base-path, #172) and 202612062305 (V9.216 plus base-path plus Drone View, which carries this
+   preview's descendants byte for byte; tools/proofs/202612062305-v9216-base-path-drone-view.proof.mjs). */
+if(!['202612061623','202612062305'].includes(JSON.parse(pointer).generation))assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
 const normalized=(x,base)=>{const y=structuredClone(x);for(const k of ['path','contract'])if(y[k])y[k]=resolve(root,base,y[k]);return y;};
 const normalizedShell=(x,base)=>({...x,index:resolve(root,base,x.index),base:resolve(root,base,x.base)});
 assert.deepEqual(normalizedShell(m.shell,route),normalizedShell(l.shell,'atlas'));

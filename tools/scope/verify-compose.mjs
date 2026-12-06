@@ -83,7 +83,9 @@ try {
       "url.searchParams.delete('repd_ref')",
       'serial !== activeQuerySerial',
       'geocoder_failures'
-    ]) invariant(source.includes(marker), `location cartridge missing ${marker}`);
+    ]) invariant(source.includes(marker) || (marker === 'Promise.all([' && source.includes('Promise.allSettled([')), `location cartridge missing ${marker}`);
+    /* The lanes run in parallel either way; the V9.201 unified gazetteer (atlas/modules/unified-native-gazetteer.js)
+       uses Promise.allSettled so a failed lane is reported beside the others' results instead of losing them. */
     const contract = fs.readFileSync(path.join(ROOT, 'ui', 'cartridges', '202608301136-uk-gazetteer-flyto.mjs'), 'utf8');
     invariant(contract.includes("resultClass: 'LOCATION_ONLY'"), 'location contract result class mismatch');
     invariant(contract.includes('setsDeepLink: false'), 'location contract deep-link rule mismatch');
