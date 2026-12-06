@@ -14,6 +14,12 @@ name: 202608301321 Build, deploy and verify modular GridAtlas v9.5
 #                        current.json references (each cartridge path first)
 #                        and every atlas/v/<gen>/ preview file. It retries for
 #                        Pages/CDN lag and fails with a per-path report.
+#   live-probe           dispatch only (mode=live-probe), read-only: probes the
+#                        custom domain, the old github.io address and the raw
+#                        copy for status, redirects, HTTPS certificate, CORS
+#                        and byte ranges (tools/custom-domain/live-probe.mjs)
+#                        and prints one table. A mode here, not a new file,
+#                        so the active-workflow budget stays at its count.
 #   twin                 dispatch only (mode=twin), read-only: preservation,
 #                        the register of keys, then the live generation rebuilt
 #                        from its commit-pinned source and compared byte for
@@ -24,11 +30,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'live-bytes = read-only public byte check; served-homepage = read-only www.globalgrid2050.com check; twin = read-only rebuild of the live generation from its pinned source, with preservation and keys; build-deploy-verify = compile, push to main and publish a streaming-road cartridge'
+        description: 'live-bytes = read-only public byte check; served-homepage = read-only www.globalgrid2050.com check; live-probe = read-only custom-domain address probe (status, redirects, HTTPS, CORS, ranges); twin = read-only rebuild of the live generation from its pinned source, with preservation and keys; build-deploy-verify = compile, push to main and publish a streaming-road cartridge'
         type: choice
         options:
           - live-bytes
           - served-homepage
+          - live-probe
           - twin
           - build-deploy-verify
         default: live-bytes
@@ -309,6 +316,7 @@ jobs:
       && needs.build-deploy-verify.result != 'cancelled'
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'build-deploy-verify')
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'served-homepage')
+      && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'live-probe')
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'twin')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -486,5 +494,39 @@ jobs:
         with:
           name: gridatlas-served-homepage-${{ github.run_id }}
           path: work/served-homepage.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  live-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'live-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the probe
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/custom-domain
+          persist-credentials: false
+
+      - name: Configure exact Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v4.4.0
+        with:
+          node-version: '22.18.0'
+
+      - name: Self-test the probe against local fake hosts
+        run: node tools/custom-domain/live-probe.mjs --self-test
+
+      - name: Probe the new host, the old host and the raw copy (table in the run summary)
+        run: node tools/custom-domain/live-probe.mjs --report work/live-probe.json --markdown work/live-probe.md
+
+      - name: Retain live-probe evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4.4.3
+        with:
+          name: gridatlas-live-probe-${{ github.run_id }}
+          path: work/live-probe.*
           if-no-files-found: warn
           retention-days: 90
