@@ -34,6 +34,7 @@
     "pilotnav-flight",
     "pilotnav-basemap",
     "pilotnav-screening",
+    "pilotnav-substations",
     "pilotnav-view"
   ],
   "cartridges": [
@@ -922,8 +923,8 @@
       "slot": "after-cartridge",
       "after": "pilotnav-basemap",
       "path": "../../modules/202612060150-pilotnav-screening.js",
-      "sha256": "5ac34fdd7f69117d03259ffe2de253b82968924a79c03357d38b02831d6d539e",
-      "bytes": 20412,
+      "sha256": "d553cf0c0733b5f63dbe97a74d32eac46bb44b26ffdd195b4ecdd0ec004dfaca",
+      "bytes": 21138,
       "source": "PILOTNAV V9.224: Pilot + Navigation in one view (development only)",
       "ported_from": [
         "Ventusltd/ventus-grid-engine@69b4e88c8464f0310bd67e47ec83ee8afa9e1921 engine/lightning-click-context.js:76-135 (vendored verbatim)",
@@ -935,12 +936,30 @@
       "immutable_shell_modified": false
     },
     {
-      "id": "pilotnav-view",
+      "id": "pilotnav-substations",
       "generation": "202612060150",
       "version": "v9.224",
       "type": "script",
       "slot": "after-cartridge",
       "after": "pilotnav-screening",
+      "path": "../../modules/202612060150-pilotnav-substations.js",
+      "sha256": "8e8af1933c160fea8ea9ba5d91fb4b1feea7526e3283bcf41ffee41316e78425",
+      "bytes": 16231,
+      "source": "PILOTNAV V9.224: Pilot + Navigation in one view (development only)",
+      "ported_from": [
+        "Ventusltd/gridatlas@08f11b2 atlas/modules/unified-native-gazetteer.js:432-436,494-496,537-563 (read-only use of the existing gazetteer)",
+        "Ventusltd/gridatlas@08f11b2 atlas/modules/202612020205-secondary-neon-engine.js:3623-3656,3798-3826,3869 (measure.nearestSubstations, called)",
+        "CONTRACT v1.3 section 9 shared substation-search spec (with cosmic Pilot SUBFINDER pilot-subfind.js)"
+      ],
+      "immutable_shell_modified": false
+    },
+    {
+      "id": "pilotnav-view",
+      "generation": "202612060150",
+      "version": "v9.224",
+      "type": "script",
+      "slot": "after-cartridge",
+      "after": "pilotnav-substations",
       "path": "../../modules/202612060150-pilotnav-view.js",
       "sha256": "284fa729054d247d79b3b5bcefd89d7156c9943e50f3f7ac969b495d8c8cd636",
       "bytes": 12557,
@@ -1368,6 +1387,11 @@
       "path": "tools/pilotnav/nav-bridge.mjs",
       "sha256": "dcb2c3beb999071ec56f4beffc404542721628fe6fe000c21c90ff79cb5fa989",
       "bytes": 3031
+    },
+    {
+      "path": "tools/pilotnav/substation-finder.mjs",
+      "sha256": "84e432e2cb807c886c0f4dace90fc483f2104eb7ce8ff822959061b1ca5d6f9b",
+      "bytes": 8315
     },
     {
       "path": "tools/pilotnav/screening.mjs",

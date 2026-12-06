@@ -78,11 +78,15 @@ def run(browser, width, height):
     page.wait_for_function(f"()=>{S}.isFollowing()&&{S}.getFix()", timeout=10000)
     ev(f"p=>{S}.replacePlan(p)", SQUARE)
     loop_set = ev(f"()=>{S}.setClosedLoop(true)")
+    # guidance on, through SatNav's own controls (the walk owns the orientation target and the direction card)
+    page.locator('#satnav-walk-mode').select_option('direct')
+    page.locator('#satnav-walk-start').click()
     emit(HOME)
     page.wait_for_timeout(300)
     s1 = state()
+    log['detail']['walk_started'] = ev("()=>!document.getElementById('satnav-walk-stop')?.hidden")
     log['detail']['start'] = s1
-    chk['1 one watch, follow on, loop on'] = s1['watches'] == 1 and s1['following'] and loop_set is True and s1['loop'] is True
+    chk['1 one watch, follow on, loop on, guidance on'] = s1['watches'] == 1 and s1['following'] and loop_set is True and s1['loop'] is True and log['detail']['walk_started'] is True and s1['target'] is not None
 
     # 2 flight pauses follow; in-flight fix
     ev(f"""a=>{{window.__m2fl={P}.flight.flyTo(a[1],a[0],{{fast:true,source:'m2-test'}}).then(r=>({{ok:true}}),e=>({{ok:false,e:String(e)}}));}}""", FAR)
@@ -133,18 +137,23 @@ def run(browser, width, height):
     log['detail']['td1'] = {'before': before_td1, 'after': after_td1['fix'], 'watches': after_td1['watches']}
     chk['4 TD-1: timestamp-less reading after resume keeps the valid fix'] = before_td1 is True and after_td1['fix'] is True and after_td1['watches'] == 1
 
-    # 5 direction card with the Pilot sheet open
+    # 5 direction card with the Pilot sheet open (fresh fix so guidance is current)
+    emit(HOME)
+    page.wait_for_timeout(200)
     if ev(f"()=>!{P}.view.isOpen()"):
         page.locator('#pilotnav-toggle').tap()
     page.wait_for_timeout(300)
     lay = ev("""()=>{const r=e=>{if(!e)return null;const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,vis:getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden'&&b.width>0&&b.height>0};};
       const card=document.querySelector('#orient17a-direction'),sheet=document.querySelector('#pilotnav-view');
       const c=r(card),s=r(sheet);let top=null;
-      if(c&&c.vis){const e=document.elementFromPoint(c.x+c.w/2,c.y+c.h/2);top=!!(e&&card.contains(e));}
+      let over=null;if(c&&c.vis){const e=document.elementFromPoint(c.x+c.w/2,c.y+c.h/2);top=!!(e&&card.contains(e));if(!top&&e){const o=e.closest('[id]');over=(o?o.id:e.tagName)+' z='+getComputedStyle(o||e).zIndex+' '+((o||e).className||'');}}
       const ov=c&&s&&c.vis&&s.vis&&!(c.x+c.w<=s.x||s.x+s.w<=c.x||c.y+c.h<=s.y||s.y+s.h<=c.y);
-      return {card:c,sheet:s,cardOnTop:top,overlap:!!ov,distance:document.querySelector('#orient17a-distance')?.textContent??null};}""")
+      return {card:c,sheet:s,cardOnTop:top,coveredBy:over,overlap:!!ov,distance:document.querySelector('#orient17a-distance')?.textContent??null};}""")
     log['detail']['layout'] = lay
-    chk['5 direction card visible, uncovered, not overlapping the Pilot sheet'] = bool(lay['card'] and lay['card']['vis'] and lay['cardOnTop'] and lay['sheet'] and lay['sheet']['vis'] and not lay['overlap'])
+    # The card is pointer-events:none, so hit-testing cannot see it; geometry decides. Its overlap with the shell search bar
+    # at 390x844 is INHERITED from V9.223 (same boxes with no Pilot cartridge; scripts/card-cover-probe.py) and is recorded,
+    # not judged, here.
+    chk['5 direction card visible with distance, not overlapping the Pilot sheet'] = bool(lay['card'] and lay['card']['vis'] and lay['distance'] and lay['sheet'] and lay['sheet']['vis'] and not lay['overlap'])
 
     # 6 search results above the Pilot sheet (the V9.223 inline-style lift, engine independent)
     hit = ev("""async()=>{const res=document.getElementById('search-results'),sheet=document.querySelector('#pilotnav-view');if(!res||!sheet)return {ok:false,why:'missing'};

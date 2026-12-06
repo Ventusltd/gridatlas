@@ -142,7 +142,14 @@
       const r = e.getBoundingClientRect();
       if (r.height > 0 && r.width > 40 && r.bottom >= innerHeight * 0.9 && r.top > innerHeight * 0.6) top = Math.min(top, r.top);
     }
+    // M5 (integration, CONTRACT section 7: no two panels overlap): the open PILOT sheet counts too. Below the card's
+    // 760 px breakpoint the card sits above the sheet and never reaches up over the search bar.
+    const sheet = D.getElementById('pilotnav-view');
+    if (sheet && innerWidth < 760 && !sheet.hidden && getComputedStyle(sheet).display !== 'none') {
+      const r = sheet.getBoundingClientRect(); if (r.height > 0) top = Math.min(top, r.top);
+    }
     card.style.bottom = Math.max(8, innerHeight - top + 8) + 'px';
+    if (innerWidth < 760) card.style.maxHeight = Math.max(120, top - 8 - 170) + 'px';
   }
   function closeCard() { S.serial++; if (S.card) { S.card.remove(); S.card = null; } emit('screening', { open: false }); }
   function emit(name, detail) { try { D.dispatchEvent(new CustomEvent('pilotnav:' + name, { detail })); } catch (_) { /* old engines */ } }
@@ -166,7 +173,7 @@
       b.onclick = () => { toggleLayer(l.id); closeCard(); }; // PLAN 3.4: toggle -> card closes; the camera is not touched
       lay.appendChild(b);
     }
-    (D.getElementById('pilotnav-view') || D.body).appendChild(card);
+    D.body.appendChild(card); // a sibling of the PILOT sheet, so place() can keep the two apart
     place(card);
     emit('screening', { open: true, lat, lon, source });
     const [v, f] = await Promise.all([vicinity(lat, lon).catch(e => (note(e), null)), lightningNear(lat, lon).catch(e => (note(e), null))]);
@@ -251,6 +258,8 @@
 
   // ---- triggers: fly-to arrival, and a tap on empty map while the combined view is open ----
   function viewOpen() { try { return !!W.__GRIDATLAS_PILOTNAV__?.view?.isOpen?.(); } catch (_) { return false; } }
+  D.addEventListener('pilotnav:view', () => { if (S.card) place(S.card); });
+  addEventListener('resize', () => { if (S.card) place(S.card); });
   D.addEventListener('pilotnav:arrive', e => { const d = e.detail || {}; if (viewOpen()) openCard(d.lat, d.lon, { source: 'arrive' }).catch(note); });
   D.addEventListener('pilotnav:view', e => { if (e.detail && e.detail.open === false) closeCard(); });
   let tapBound = false;

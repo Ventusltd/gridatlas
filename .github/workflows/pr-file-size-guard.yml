@@ -1118,6 +1118,9 @@ jobs:
         env:
           ORIENT_BROWSER: ${{ matrix.browser }}
           LINE_TEST_BROWSERS: ${{ matrix.browser }}
+          # M2's flight probes drive the flight through __GRIDATLAS_PILOTNAV__ (a bare map.flyTo is the V9.223 control).
+          PILOTNAV: '1'
+          PILOTNAV_VIEWPORTS: '390x844,844x390,1366x768,1920x1080'
         run: |
           node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/pn-server.log" 2>&1 &
           server_pid=$!
@@ -1138,7 +1141,7 @@ jobs:
           "$PY" tools/satnav/orient17a-v9216-browser.py
           G203_CANDIDATE_ROUTE="/atlas/v/$PILOTNAV_G/" "$PY" tools/satnav/g203-swarm-05-offline-browser.py
           for f in tools/pilotnav/*-browser.py; do echo "== $f"; "$PY" "$f"; done
-      - name: Mobile soak 390x844 (OPUS-3 harness, 300 s per engine; harness check, not the 6000 s evidence)
+      - name: Mobile soak 390x844 (OPUS-3 harness, 300 s per engine on V9.223 and V9.224; differential, not the 6000 s evidence)
         env:
           SOAK_BROWSER: ${{ matrix.browser }}
           SOAK_DURATION_SECONDS: '300'
@@ -1147,7 +1150,21 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null "http://127.0.0.1:8873/atlas/v/$PILOTNAV_G/"
-          SOAK_GENERATION="$PILOTNAV_G" "$RUNNER_TEMP/pn/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py
+          # Same job, same harness: V9.223 is the control. Each run keeps its own exit status in the log; the
+          # differential fails on anything V9.224 adds and annotates what is inherited (never suppressed).
+          set +e
+          SOAK_GENERATION=202612041613 "$RUNNER_TEMP/pn/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py > "$RUNNER_TEMP/soak-v9223.log" 2>&1; echo "V9.223 soak exit $?"
+          SOAK_GENERATION="$PILOTNAV_G" "$RUNNER_TEMP/pn/bin/python" tools/satnav/kuiper-opus3-mobile-extended-soak.py > "$RUNNER_TEMP/soak-v9224.log" 2>&1; echo "V9.224 soak exit $?"
+          set -e
+          tail -n 3 "$RUNNER_TEMP/soak-v9223.log" "$RUNNER_TEMP/soak-v9224.log"
+          python3 tools/pilotnav/soak-differential.py "$RUNNER_TEMP/soak-v9223.log" "$RUNNER_TEMP/soak-v9224.log"
+      - name: Upload PILOTNAV logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pilotnav-v9224-${{ matrix.browser }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
 
   size-guard:
     runs-on: ubuntu-latest

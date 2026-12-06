@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 // Self-contained integrity proof for the V9.224 (PILOTNAV) development preview: needs no predecessor
 // generation on disk, so it also holds on main where only this preview's files are added.
-const gen = '202612060150', base = 'atlas/v/' + gen, APPEND = ["pilotnav-flight", "pilotnav-basemap", "pilotnav-screening", "pilotnav-view"];
+const gen = '202612060150', base = 'atlas/v/' + gen, APPEND = ["pilotnav-flight", "pilotnav-basemap", "pilotnav-screening", "pilotnav-substations", "pilotnav-view"];
 const read = p => readFileSync(p), json = p => JSON.parse(read(p)), hash = b => createHash('sha256').update(b).digest('hex');
 const a = json(base + '/current.json'), m = json('atlas/manifests/' + gen + '-composition.json');
 assert.equal(a.schema, 'gridatlas.current.v2');
