@@ -289,7 +289,9 @@ def main():
     if 'base-path' in live['cartridge_order']:
         cases += [('home', HOME + 'atlas/', HOME, live['generation']), ('domain', DOMAIN + 'atlas/', DOMAIN, live['generation'])]
     for mode, url, base, *gen in cases:
+        t0 = time.time()
         r = run(engine, mode, url, base)
+        print(f'{engine} {mode} {urlsplit(url).path}: {time.time() - t0:.0f} s', file=sys.stderr, flush=True)
         results.append(r)
         failures += check(r, base, mode, f'{engine} {mode} {urlsplit(url).path}', *gen)
     control = run(engine, 'domain', DOMAIN + f'atlas/v/{CONTROL_GEN}/', DOMAIN, control=True)
