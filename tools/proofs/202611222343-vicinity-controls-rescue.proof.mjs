@@ -23,6 +23,16 @@ if(live.generation==='202611280016'){
  assert.equal(addition.id,'ukpn-secondary-substations');
  assert.equal(addition.after,'vicinity-controls-rescue');
  assert.equal(crypto.createHash('sha256').update(read('atlas/modules/202612010912-ukpn-secondary-substations.js')).digest('hex'),addition.sha256);
+}else if(live.generation==='202612061623'){
+ /* Custom domain base path, promoted from preview 202612060240: V9.197 plus one
+    module straight after streaming-parquet-bridge; every V9.197 descriptor exact. */
+ assert.equal(live.previous_generation,current.generation);
+ const at=current.cartridge_order.indexOf('streaming-parquet-bridge')+1;
+ assert.deepEqual(live.cartridge_order,[...current.cartridge_order.slice(0,at),'base-path',...current.cartridge_order.slice(at)]);
+ assert.deepEqual(live.cartridges.filter(c=>c.id!=='base-path'),current.cartridges,'all nine V9.197 cartridge descriptors stay exact');
+ const addition=live.cartridges.find(c=>c.id==='base-path');
+ assert.equal(addition.after,'streaming-parquet-bridge');
+ assert.equal(crypto.createHash('sha256').update(read('atlas/modules/202612060240-base-path.js')).digest('hex'),addition.sha256);
 }else{
  assert.deepEqual(live,current,'V9.197 live pointer agrees with its immutable cut');
 }
