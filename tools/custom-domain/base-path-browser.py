@@ -270,7 +270,7 @@ def check(r, base, mode, tag, gen=GEN):
         sql = (m.get('counts') or {}).get('sql')
         NOT_RUN.append(f'{tag}: lightning REPD row DuckDB step not run here ({EXT_BLOCKED} unreachable); '
                        f'manifest fetch passed the overlay redirect check; SQL rewrites seen: {sql}')
-        if mode == 'domain' and not sql:
+        if mode == 'domain' and not sql and not NO_LOCAL_EXT:
             f.append(f'{tag}: the REPD SQL was not rewritten to the derived base: {m.get("counts")}')
     else:
         if rp.get('refs') != ['6502', '7856'] or 'REPD 6502' not in rp.get('text', ''):
