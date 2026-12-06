@@ -106,8 +106,12 @@ const promoted = live.generation === G;
 if (promoted) {
   assert.equal(read('atlas/current.json').toString(), deriveCurrent(read('atlas/manifests/' + G + '-composition.json').toString()), 'live pointer written from the manifest');
   assert.ok(read('STATE.md').toString().includes('`' + G + ' · '), 'STATE.md names the live generation');
+} else if (live.generation !== PRED) {
+  // Promoted as its own generation (as #172 did): the live pointer composes exactly these files.
+  assert.equal(live.promoted_from_preview, './v/' + G + '/current.json', 'live is ' + live.generation + ', promoted from this preview');
+  assert.deepEqual(live.cartridge_order, pin.cartridge_order);
+  for (const c of pin.cartridges) { const l = live.cartridges.find(x => x.id === c.id); assert.equal(l.sha256, c.sha256, c.id); assert.equal(resolve('atlas', l.path), resolve(base, c.path), c.id); }
 } else {
-  assert.equal(live.generation, PRED, 'production pointer unchanged');
   assert.ok(existsSync('atlas/manifests/' + PRED + '-composition.json'));
 }
 const t = spawnSync(process.execPath, ['--test', 'tools/custom-domain/base-path.test.mjs'], {encoding: 'utf8'});
@@ -117,4 +121,4 @@ const h = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tools/d
 assert.equal(h.status, 0, h.stdout + h.stderr);
 const dpass = /^# pass (\d+)$/m.exec(h.stdout)?.[1];
 console.log('Preview ' + G + ': ' + pin.cartridges.length + ' cartridges hash-verified (19 from ' + SRC + ', base-path from ' + BP + ', drone-view-handoff from ' + DV + ', sheet-above-dock cut here); ' +
-  pin.runtime_dependency_pins.length + ' runtime pins; base-path suite ' + pass + ' pass; hand-off suite ' + dpass + ' pass; ' + (promoted ? 'live generation ' + G + '.' : 'production ' + PRED + ' unchanged.'));
+  pin.runtime_dependency_pins.length + ' runtime pins; base-path suite ' + pass + ' pass; hand-off suite ' + dpass + ' pass; ' + (promoted ? 'live generation ' + G + '.' : live.generation === PRED ? 'production ' + PRED + ' unchanged.' : 'carried by live ' + live.generation + '.'));

@@ -12,9 +12,9 @@ assert.deepEqual(m.cartridge_order,p.cartridge_order);assert.deepEqual(m.shell,p
 assert.deepEqual(read(route+'/index.html'),read('atlas/v/'+old+'/index.html'));
 const pointer=read('atlas/current.json');
 /* Production when this preview was cut: the V9.197 pointer blob. Production has since moved, each time with its own
-   proofs: 202612061623 (base-path, #172) and 202612062335 (V9.216 plus base-path, Drone View and sheet-above-dock, which carries this
+   proofs: 202612061623 (base-path, #172) and 202612062355 (promoted from 202612062335: V9.216 plus base-path, Drone View and sheet-above-dock, which carries this
    preview's descendants byte for byte; tools/proofs/202612062335-sheet-above-dock.proof.mjs). */
-if(!['202612061623','202612062335'].includes(JSON.parse(pointer).generation))assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
+if(!['202612061623','202612062355'].includes(JSON.parse(pointer).generation))assert.equal(createHash('sha1').update('blob '+pointer.length+'\0').update(pointer).digest('hex'),'7b4174dfeafaa7cd80df215e070a77deee7a1e1a');
 const changed=new Set(['sld-sandbox','satnav-waypoint-map']);
 const verify=(file,e)=>{const b=read(file);assert.equal(b.length,e.bytes,file);assert.equal(createHash('sha256').update(b).digest('hex'),e.sha256,file);return b;};
 for(const c of m.cartridges){
