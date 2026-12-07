@@ -52,6 +52,10 @@ jobs:
             exit 0
           fi
           node --test memory/gridatlas-browser-memory.test.mjs tools/vedic/regional-core.test.mjs tools/vedic/regional-stream.test.mjs
+          if test -f memory/ci_memory_gate.py; then
+            python3 -m unittest discover -s memory -p test_ci_memory_gate.py -v
+            python3 memory/ci_memory_gate.py --output "$RUNNER_TEMP/cc001-memory-trace.json"
+          fi
           node tools/scope/loop.mjs lint
           node tools/scope/loop.mjs state --stdout > /tmp/gridatlas-state.md
           cmp STATE.md /tmp/gridatlas-state.md
