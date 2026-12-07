@@ -10,7 +10,8 @@ const sameLine=(a,b)=>a?.type==="LineString"&&b?.type==="LineString"&&
  Array.isArray(a.coordinates)&&Array.isArray(b.coordinates)&&a.coordinates.length===b.coordinates.length&&
  a.coordinates.every((p,i)=>p[0]===b.coordinates[i][0]&&p[1]===b.coordinates[i][1]);
 
-// Invoke inside A05's existing graph/solver scope while its lease is held.
+// Historical diagnostic helper for the original source replay only. Native assembly
+// must prefer A05 prepareAdmittedRoute (coverage-filtered graph, exact cost).
 // Result retains compact route geometry and manoeuvres, never graph objects.
 export function compactGuidance(graph,result,start,end,maths,{maxEdges=2000}={}){
  if(graph?.issues?.length||result?.status!=="candidate"||!Number.isSafeInteger(result.distanceMm)||result.distanceMm<=0||!Array.isArray(result.edges)||!result.edges.length||result.edges.length>maxEdges)
@@ -60,13 +61,23 @@ export function createWalkingProvider({resolve}={}){
    if(req.signal?.aborted)return {terminal:true,reason:"cancelled"};
    if(r?.status==="unavailable"&&["incomplete-admission","pending","deferred","coverage-unavailable","resource-budget"].includes(r.reason))
      return {terminal:false,reason:r.reason};
-   if(r?.status!=="candidate"||r.coverage?.complete!==true||!validCompact(r)||
+   // A05 canonical compact route carries display geodesy and solver cost separately.
+   // A06 attaches independent authenticated coverage and source attribution; do not
+   // promote an eligible flag alone, diagnostic result, or foreign request.
+   const canonical=r?.distanceBasis==="inherited-junction-geodesy";
+   if(canonical&&(r.eligible!==true||r.graphRevision!==r.coverage?.revision||
+       r.requestId!==req.requestId||r.revision!==req.revision||r.mode!==req.mode||r.objective!==req.objective||
+       !Number.isSafeInteger(r.solverDistanceMm)||r.solverDistanceMm<=0))
+     return {terminal:true,reason:"compact-route-correlation-or-cost"};
+   const route=canonical?{...r,guidanceTotalMm:r.distanceMm}:r;
+   if(r?.status!=="candidate"||r.coverage?.complete!==true||!validCompact(route)||
       typeof r.coverage.revision!=="string"||!r.coverage.revision||
       typeof r.source!=="string"||!r.source.includes("OpenStreetMap"))
      return {terminal:true,reason:r?.reason??"unverified-route-coverage-or-guidance"};
    return {eligible:true,graphRevision:r.coverage.revision,requestId:req.requestId,revision:req.revision,
-     mode:req.mode,objective:req.objective,geometry:r.geometry,maneuvers:r.maneuvers,
-     guidanceTotalMm:r.guidanceTotalMm,distanceMm:r.distanceMm,
+     mode:req.mode,objective:req.objective,geometry:route.geometry,maneuvers:route.maneuvers,
+     guidanceTotalMm:route.guidanceTotalMm,distanceMm:route.guidanceTotalMm,
+     solverDistanceMm:canonical?r.solverDistanceMm:r.distanceMm,distanceBasis:"inherited-junction-geodesy",
      accessVerified:false,objectiveVerified:false,liveTraffic:false,source:r.source};
  };
 }
