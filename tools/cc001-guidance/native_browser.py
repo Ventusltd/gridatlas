@@ -9,10 +9,9 @@ import hashlib
 import json
 import math
 import re
-import time
 from pathlib import Path
 from runpy import run_path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 
 ROOT = Path(__file__).resolve().parents[2]
 HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -45,11 +44,25 @@ def validate_fixture(f, *, diagnostic=False):
     require(f.get("schema") == "cc001.native-browser-fixture.v1", "fixture schema")
     require(SHA.fullmatch(f.get("commit", "")), "exact candidate commit required")
     require(HEX.fullmatch(f.get("manifest_sha256", "")), "manifest pin required")
+    require(HEX.fullmatch(f.get("composition_sha256", "")), "composition pin required")
+    u = urlsplit(f.get("manifest_url", ""))
+    require(u.scheme == "https" and bool(u.hostname) and not u.username and not u.password
+            and not u.query and not u.fragment, "immutable manifest URL required")
+    require(isinstance(f.get("partitions"), list) and bool(f["partitions"]), "partition pins required")
+    urls = set()
+    for part in f["partitions"]:
+        u = urlsplit(part.get("url", ""))
+        require(u.scheme == "https" and bool(u.hostname) and not u.username and not u.password
+                and not u.query and not u.fragment and part["url"] not in urls, "immutable unique shard URL required")
+        urls.add(part["url"])
+        require(HEX.fullmatch(part.get("sha256", "")), "partition digest required")
+        require(type(part.get("bytes")) is int and 0 < part["bytes"] <= 8*1024*1024, "partition byte cap")
+        require(type(part.get("rows")) is int and part["rows"] > 0, "partition row count required")
     require(isinstance(f.get("coverage_evidence"), str) and f["coverage_evidence"],
             "independent coverage evidence required")
     require(f.get("coverage") in ("complete", "partial"), "coverage classification")
-    require(diagnostic or f["coverage"] == "complete",
-            "partial sample cannot pass navigation acceptance")
+    require((diagnostic and f["coverage"] == "partial") or (not diagnostic and f["coverage"] == "complete"),
+            "diagnostic requires partial; navigation requires complete coverage")
     require(point(f.get("origin")) and point(f.get("target")), "invalid endpoint")
     require(distance(f["origin"], f["target"]) > 20, "route endpoints too close")
     if diagnostic:
@@ -111,7 +124,8 @@ def check_browser(browser, engine, viewport, site, fixture, out, diagnostic):
     with browser.new_context(viewport=viewport, is_mobile=True, has_touch=True) as ctx:
         ctx.add_init_script(compact["GPS_SPY"])
         page = ctx.new_page()
-        errors, observations = [], []
+        errors, observations, responses = [], [], []
+        page.on("response", lambda res: responses.append(res) if res.url in {p["url"] for p in fixture["partitions"]} else None)
         page.on("pageerror", lambda err: errors.append(str(err)))
         label = f"{engine}-{viewport['width']}x{viewport['height']}"
         receipt = {"engine": engine, "viewport": viewport, "commit": fixture["commit"],
@@ -121,6 +135,13 @@ def check_browser(browser, engine, viewport, site, fixture, out, diagnostic):
         try:
             response = page.goto(site, wait_until="domcontentloaded", timeout=90000)
             require(response is not None and response.ok, "candidate HTTP response failed")
+            composition_url = urljoin(site.split("?")[0].rstrip("/")+"/", "current.json")
+            comp = ctx.request.get(composition_url, timeout=30000)
+            require(comp.ok and hashlib.sha256(comp.body()).hexdigest() == fixture["composition_sha256"],
+                    "served composition does not match pinned candidate")
+            manifest = ctx.request.get(fixture["manifest_url"], timeout=30000)
+            require(manifest.ok and hashlib.sha256(manifest.body()).hexdigest() == fixture["manifest_sha256"],
+                    "served data manifest does not match fixture pin")
             page.wait_for_function("""() => {
               const p=document.querySelector('#satnav-compact'),m=window.__GRIDATLAS_V9_MAP__;
               return !!m?.getLayer('l-sat') && p?.satnavSurvey?.getMap()===m &&
@@ -195,6 +216,30 @@ def check_browser(browser, engine, viewport, site, fixture, out, diagnostic):
                 require(page.evaluate("window.__lineGpsTest.records.starts") == [1], "duplicate GPS watch")
                 page.locator('#satnav-walk-stop').tap()
                 require(page.evaluate("window.__lineGpsTest.records.stops") == [1], "GPS watch not cleared")
+            # Network response and actual runtime readback receipt are separate checks.
+            # Proposed A06 contract: receipt must come from real existing WASM queries.
+            trace = page.wait_for_function("""() => {
+              const t=window.__GRIDATLAS_CC001_DIAGNOSTIC__;
+              return t?.schema==='cc001.native-road-readback.v1' && t.status==='complete' ? t : null;
+            }""", timeout=45000).json_value()
+            require(trace.get("manifest_sha256") == fixture["manifest_sha256"] and
+                    trace.get("coverage") == fixture["coverage"] and
+                    trace.get("navigation_eligible") is (not diagnostic), "runtime receipt identity/coverage mismatch")
+            expected = {p["sha256"]:p for p in fixture["partitions"]}
+            observed = trace.get("partitions", [])
+            require(len(observed)==len(expected) and {p.get("sha256") for p in observed}==set(expected),
+                    "readback partition set mismatch")
+            for p in observed:
+                wanted = expected[p["sha256"]]
+                require(p.get("rows")==wanted["rows"] and p.get("bytes")==wanted["bytes"] and
+                        p.get("verified_buffer") is True, "actual WASM readback mismatch")
+                matching = [r for r in responses if r.url==wanted["url"] and r.ok]
+                require(bool(matching), "partition was not fetched by native page")
+                body = matching[-1].body()
+                require(len(body)==wanted["bytes"] and hashlib.sha256(body).hexdigest()==wanted["sha256"],
+                        "native page response does not match pinned partition")
+            require(page.evaluate("!!window.__GRIDATLAS_DUCKDB_RUNTIME__?.promise"), "shared DuckDB broker absent")
+            receipt["readback"] = trace
             require(page.evaluate("""() => window.__GRIDATLAS_V9_MAP__===window.__cc001TestMap &&
               (!window.__cc001TestRuntime || window.__GRIDATLAS_DUCKDB_RUNTIME__===window.__cc001TestRuntime)"""),
                     "shared native map/runtime replaced")
