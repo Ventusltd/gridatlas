@@ -26,6 +26,182 @@ concurrency:
 
 jobs:
 
+  orient17-regional-pilot:
+    if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Adapter contracts and candidate syntax (independent of acquisition)
+        run: |
+          git log -1 --format=%H
+          node --check atlas/modules/202612031704-orient17-regional-walk.js
+          node --check tools/satnav/regional/regional-gateway.mjs
+          node tools/satnav/line/orient16-recovery-safe.test.mjs
+          node tools/satnav/regional/valhalla-provider.test.mjs
+          node tools/proofs/202612031704-orient17-regional.proof.mjs
+          python3 -m py_compile tools/satnav/regional/regional-benchmark.py
+      - name: Syntax and pinned regional engine smoke
+        run: |
+          bash -n tools/satnav/regional/regional-pilot.sh
+          bash tools/satnav/regional/regional-pilot.sh "$RUNNER_TEMP/orient17"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: orient17-regional-evidence
+          path: |
+            ${{ runner.temp }}/orient17/*.json
+            ${{ runner.temp }}/orient17/*.txt
+            ${{ runner.temp }}/orient17/*.utc
+            ${{ runner.temp }}/orient17/engine.log
+          retention-days: 14
+
+
+  orient17-browser:
+    if: github.event.pull_request.head.ref == 'integration/orient-17-regional'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Verify staged V9.209 and prepare harness
+        run: |
+          node tools/proofs/202612031704-orient17-regional.proof.mjs
+          python3 -m venv "$RUNNER_TEMP/orient17-browser"
+          "$RUNNER_TEMP/orient17-browser/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/orient17-browser/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise composed candidate with explicitly synthetic transport
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient17-browser.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612031704/
+          "$RUNNER_TEMP/orient17-browser/bin/python" tools/satnav/orient17-regional-browser.py
+
+  orient15-recovery:
+    if: github.event.pull_request.head.ref == 'integration/orient-15-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact revision and recovery replay
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/satnav/line/orient15-recovery.test.mjs
+
+  orient14-browser:
+    if: github.event.pull_request.head.ref == 'integration/orient-14-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact checkout and validation
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/proofs/202612030153-orient14.proof.mjs
+      - name: Install existing browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/orient14"
+          "$RUNNER_TEMP/orient14/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/orient14/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise numbered composition
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient14-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612030153/
+          "$RUNNER_TEMP/orient14/bin/python" tools/satnav/orient14-browser.py
+
+
+  orient16-browser:
+    if: github.event.pull_request.head.ref == 'integration/orient-16-browser'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact checkout and validation
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/proofs/202612031130-orient16.proof.mjs
+          node tools/proofs/202612031235-orient16-recovery.proof.mjs
+          node tools/proofs/202612031346-orient16-responsive.proof.mjs
+          node tools/satnav/line/orient16-recovery-safe.test.mjs
+          node tools/satnav/line/orient15-recovery.test.mjs
+          node tools/satnav/line/orient16-recovery.test.mjs
+      - name: Install existing browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/orient16"
+          "$RUNNER_TEMP/orient16/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/orient16/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise numbered composition
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient16-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612031130/
+          "$RUNNER_TEMP/orient16/bin/python" tools/satnav/orient16-browser.py
+          "$RUNNER_TEMP/orient16/bin/python" tools/satnav/orient16-recovery-browser.py
+          "$RUNNER_TEMP/orient16/bin/python" tools/satnav/orient16-responsive-browser.py
+
+
   g203-dock-browser:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04
