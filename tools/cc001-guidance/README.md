@@ -67,3 +67,61 @@ Neither script builds a live candidate by itself. Local environment cannot
 resolve github.com and has no installed Playwright browser binaries. Hosted
 browser execution requires A06 composition and route fixture, actual telemetry,
 and CI installation. No navigation success claimed by this branch.
+
+## Native guidance adapter — exact handover to A06
+
+Use A05's `prepareAdmittedRoute` as the production graph authority. Do not use
+`compactGuidance` as a competing production graph adapter; it is retained for
+the original A01 source diagnostic. A06 must supply independently authenticated
+complete geographic coverage, attribution, the original requestId and navigation
+revision, and the canonical A05 result. Do not attach a synthetic complete flag.
+
+```js
+import {createWalkingProvider,createNativeWalkingGuidance,formatWalkingInstruction}
+  from './tools/cc001-guidance/native-guidance.mjs';
+// In the native cartridge, resolveRoadRoute is A06's shared-memory/verified
+// Parquet consumer and A05's prepareAdmittedRoute. Existing driving provider
+// stays in place; the existing direct mode stays with createRecovery.
+const walking = createWalkingProvider({resolve:resolveRoadRoute});
+const provider = req => req.mode === 'walking' ? walking(req) : legacyProvider(req);
+const recovery = createNativeWalkingGuidance({maths:api.maths,provider});
+// Existing native renderRegional/show and existing satnav-walk-guidance:
+// when walking + tracking, use formatWalkingInstruction(snapshot).
+// Existing route drawing, visibility, GPS events, stop/start remain owned by
+// the cartridge. Do not add a second controller, map or watch.
+```
+
+In the actual candidate use a null-safe dispatch for unavailable driving provider
+and preserve existing Oxford diagnostic opt-in separately. This snippet is a
+wiring contract, not an installed composition.
+
+Local Node 22.16.0: 8/8 final test groups pass, including malformed solver cost,
+foreign A05 request/revision, canonical junction distance, multiple distinct
+arrival observations, stale result refusal, direct mode and monotonic remainder.
+Four exact local code Git blobs match GitHub; inherited recovery, follower,
+arrival, topology and solver match the pinned original Git blobs. Local geodesy
+is a verbatim extraction of the required functions, not the full original blob.
+Full repository/actual native browser CI is still required.
+
+Original A01 archive independently downloaded, ZIP SHA256
+0e2b55f103d96f814214ba460394e4e6478660e020307e88ee427b3d87ccfc6c;
+all six checksums in SHA256SUMS pass. Reproduce after extracting that exact archive:
+```sh
+node --test tools/cc001-guidance/native-guidance.test.mjs
+node tools/cc001-guidance/real-diagnostic.mjs /path/to/extracted/archive
+```
+Real source diagnostic: 8,855 nodes, 2,377 ways including 7 external dependencies,
+11 relations, 7,707 active walking nodes, 16,844 eligible directed edges, 440
+quarantined edges, zero inherited graph issues; 702.802m solver cost, 703.585m
+display geometry, 38 vertices, 13 manoeuvres (5 left, 8 right), 1,167 expanded
+states. The provider correctly rejects this incomplete geographical source for
+navigation. No duplicate Overpass request; no live route, legal-access or
+coverage claim. A03's later published 184,433-byte sample is a different,
+smaller physical partition; do not reuse these counts for it.
+
+A06 must bind canonical representation complete-original-ways.v1 and validate
+physical identities including empty receipts, forward grid and request/signal
+correlation, use shared auxiliary reservations, and resolve coordinate endpoints
+on the coverage-filtered eligible graph before calling A05. A04 frozen VEDIC
+source regression and A06 interface negative controls remain open. No production
+change. No new workflow.
