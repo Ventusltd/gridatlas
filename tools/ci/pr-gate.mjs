@@ -168,6 +168,17 @@ group('state-parity', () => {
 
 step('regional-interface-contract', ['node', '--test', 'tools/secondary/regional-interface.test.mjs']);
 
+// CC001-ROAD-A06 candidate: additive tests in the existing offline gate.
+// Never create a tenth workflow or replace the inherited checks. Once the
+// namespace is present, removal of either mandatory suite is a gate failure.
+const cc001Native = 'tools/cc001-native/';
+if (fs.existsSync(path.join(ROOT, cc001Native)) || changed.some(f => f.startsWith(cc001Native))) {
+  for (const file of ['verified-road-buffer.test.mjs', 'road-consumer.test.mjs']) {
+    step('cc001-native-' + file, ['node', '--test', path.join(cc001Native, file)]);
+  }
+}
+
+
 // Candidate SatNav proof is part of the existing mandatory gate, not a
 // tenth active workflow. Once present it runs on every PR.
 if (fs.existsSync(path.join(ROOT, 'tools/satnav/guidance/convergence-2km.test.mjs'))) {
