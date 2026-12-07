@@ -111,3 +111,77 @@ test("page authority distinguishes failed transport from admission and retries e
   assert.equal(calls,2);
   await page.close();
 });
+
+test("canonical keys and authenticated empty coverage require no payload",async()=>{
+  const {createPageMemory,adaptPublicationReceipt}=await import("./gridatlas-browser-memory.mjs");
+  const receipt={dataset:"roads",revision:"r1",crs:"EPSG:27700",pitch_m:2048,origin:[0,0],
+    tile_i:0,tile_j:0,bounds_projected:[0,0,2048,2048],source_timestamp:"fixture",
+    attribution:"fixture",licence:"fixture",source_sha256:sha256,counts:{nodes:0,ways:0,relations:0},
+    status:"verified-empty",parquet:null,coverage_evidence:"fixture-proof"};
+  assert.throws(()=>adaptPublicationReceipt(receipt),/independently/);
+  assert.throws(()=>adaptPublicationReceipt(receipt,{verifyEmpty:async()=>true}),/independently/);
+  const {entry,...identity}=adaptPublicationReceipt(receipt,{verifyEmpty:r=>r.coverage_evidence==="fixture-proof"});
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},subtle:webcrypto.subtle,
+    fetcher:async()=>{calls++;return new Response(data);}});
+  const input={...identity,center,catalogue:[entry]};
+  const state=page.updateDemand("empty",input);
+  assert.equal(state.complete,true);assert.equal(state.empty.length,1);
+  assert.equal(JSON.parse(state.empty[0])[8],0);
+  assert.equal(page.borrow("empty",state.empty[0],()=>assert.fail()),false);
+  assert.throws(()=>page.updateDemand("conflict",{...input,catalogue:[row({i:0,j:0})]}),/conflicting/);
+  assert.equal(page.snapshot().consumers,1);
+  assert.equal(calls,0);
+  const missing=page.updateDemand("missing",{...input,catalogue:[]});
+  assert.deepEqual(missing.missing,state.empty);
+  assert.equal(missing.complete,false);
+  await page.close();
+});
+
+test("publication receipt maps the A03 schema without asserting delivery",async()=>{
+  const {adaptPublicationReceipt}=await import("./gridatlas-browser-memory.mjs");
+  const receipt={dataset:"roads",revision:"r1",crs:"EPSG:27700",pitch_m:2048,origin:[0,0],
+    tile_i:0,tile_j:0,bounds_projected:[0,0,2048,2048],source_timestamp:"fixture",
+    attribution:"fixture",licence:"fixture",source_sha256:sha256,counts:{nodes:1,ways:0,relations:0},
+    status:"published-candidate",parquet:{tile_i:0,tile_j:0,rows:1,duckdb:"1.3.2",
+      compression:"ZSTD",source_sha256:sha256,sha256,bytes:3}};
+  assert.throws(()=>adaptPublicationReceipt(receipt),/missing verified URL/);
+  assert.throws(()=>adaptPublicationReceipt({...receipt,bounds_projected:[0,0,1,1]},{url:"https://example.invalid/fixture"}),/bounds/);
+  assert.throws(()=>adaptPublicationReceipt(receipt,{url:"http://example.invalid/fixture"}),/HTTPS/);
+  assert.deepEqual(adaptPublicationReceipt(receipt,{url:"https://example.invalid/fixture"}).entry,
+    {i:0,j:0,url:"https://example.invalid/fixture",bytes:3,sha256});
+});
+
+test("auxiliary reservations are aggregate, release once and survive demand removal",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},auxiliaryMaxBytes:100,
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("decode",shared);page.updateDemand("graph",shared);
+  const copy=page.reserveAuxiliary("decode",{bytes:60,kind:"private-copy"});
+  assert.equal(page.reserveAuxiliary("graph",{bytes:41,kind:"graph-estimate"}),null);
+  const graph=page.reserveAuxiliary("graph",{bytes:40,kind:"graph-estimate"});
+  assert.equal(page.snapshot().auxiliaryBytes,100);
+  page.removeDemand("decode");
+  assert.equal(page.snapshot().auxiliaryBytes,100);
+  assert.equal(copy.release(),true);assert.equal(copy.release(),false);
+  assert.equal(page.snapshot().auxiliaryBytes,40);
+  const closed=await page.close();
+  assert.equal(closed.auxiliaryBytes,40);
+  assert.equal(graph.release(),true);
+  assert.equal(page.snapshot().auxiliaryBytes,0);
+  assert.equal(page.snapshot().peakAuxiliaryBytes,100);
+  assert.throws(()=>page.reserveAuxiliary("graph",{bytes:1,kind:"copy"}),/closed/);
+});
+
+test("deferred identities are canonical and conflicts include deferred records",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:1,maxBytes:100000},
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const input={...base,catalogue:[{...row({i:0,j:0}),bytes:100000}]};
+  const state=page.updateDemand("oversize",input);
+  assert.equal(state.deferred.length,1);
+  assert.equal(JSON.parse(state.deferred[0])[8],0);
+  assert.throws(()=>page.updateDemand("conflict",{...input,catalogue:[row({i:0,j:0})]}),/conflicting/);
+  await page.close();
+});
