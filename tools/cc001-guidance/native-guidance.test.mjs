@@ -65,3 +65,22 @@ test('superseded provider cannot expose stale guidance; manual mode remains inhe
  nav.stop();finish({eligible:true,graphRevision:'fixture-r1',requestId:1,revision:1,mode:'walking',objective:'shortest',...compact});await flush();assert.equal(nav.tick().status,'stopped');
  nav.setJourney({mode:'direct',target:p[3]});nav.start();now+=1000;const s=nav.ingest({longitude:p[0][0],latitude:p[0][1],accuracyM:2,timestampMs:now});assert.equal(s.status,'manual');assert.equal(s.instruction.kind,'direct');assert.equal(formatWalkingInstruction(s),null);
 });
+
+test('invalid solver distances and inconsistent direct arrival cannot be presented',async()=>{
+ for(const distanceMm of [NaN,-1,0,undefined,Infinity,Number.MAX_SAFE_INTEGER+1]){
+   const r=await createWalkingProvider({resolve:async()=>({...accepted,distanceMm})})(req);
+   assert.notEqual(r.eligible,true);
+ }
+ assert.equal(formatWalkingInstruction({status:'tracking',instruction:{kind:'direct'},arrived:true}),null);
+});
+
+test('canonical junction distance and inherited follower agree within per-segment rounding',async()=>{
+ const {createRouteFollower}=await import('../satnav/line/route-follower.mjs');
+ const follower=createRouteFollower(compact.geometry,maths);
+ const fixes=compact.geometry.coordinates.map(([longitude,latitude])=>follower({longitude,latitude,accuracyM:2,timestampMs:100000},100000));
+ const tolerance=(compact.geometry.coordinates.length-1)*0.5+1e-6;
+ assert.ok(Math.abs(fixes[0].remainingM*1000-compact.guidanceTotalMm)<=tolerance);
+ for(const m of compact.maneuvers)assert.ok(Math.abs(fixes[m.index].remainingM*1000-m.remainingMm)<=tolerance);
+ assert.equal(fixes.at(-1).remainingM,0);
+ assert.ok(fixes.every((v,i)=>!i||v.remainingM<fixes[i-1].remainingM));
+});
