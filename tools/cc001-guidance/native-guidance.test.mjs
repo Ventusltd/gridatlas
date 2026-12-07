@@ -84,3 +84,21 @@ test('canonical junction distance and inherited follower agree within per-segmen
  assert.equal(fixes.at(-1).remainingM,0);
  assert.ok(fixes.every((v,i)=>!i||v.remainingM<fixes[i-1].remainingM));
 });
+
+test('A05 canonical compact result preserves display basis and rejects foreign navigation request',async()=>{
+ const canonical={...accepted,eligible:true,graphRevision:accepted.coverage.revision,
+   requestId:req.requestId,revision:req.revision,mode:req.mode,objective:req.objective,
+   distanceBasis:'inherited-junction-geodesy',distanceMm:compact.guidanceTotalMm,
+   solverDistanceMm:compact.distanceMm};
+ delete canonical.guidanceTotalMm;
+ const provider=createWalkingProvider({resolve:async()=>canonical});
+ const result=await provider(req);assert.equal(result.eligible,true);
+ assert.equal(result.distanceMm,compact.guidanceTotalMm);
+ assert.equal(result.solverDistanceMm,compact.distanceMm);
+ assert.equal(result.guidanceTotalMm,compact.guidanceTotalMm);
+ assert.equal((await provider({...req,requestId:req.requestId+1})).eligible,undefined);
+ for(const bad of [{...canonical,coverage:{complete:false,revision:canonical.graphRevision}},
+   {...canonical,graphRevision:'foreign'},{...canonical,solverDistanceMm:-1}]){
+   assert.notEqual((await createWalkingProvider({resolve:async()=>bad})(req)).eligible,true);
+ }
+});
