@@ -26,6 +26,66 @@ concurrency:
 
 jobs:
 
+  orient15-recovery:
+    if: github.event.pull_request.head.ref == 'integration/orient-15-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact revision and recovery replay
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/satnav/line/orient15-recovery.test.mjs
+
+  orient14-browser:
+    if: github.event.pull_request.head.ref == 'integration/orient-14-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Exact checkout and validation
+        run: |
+          git status --short --branch
+          git log -3 --oneline
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout | diff -u STATE.md -
+          node tools/proofs/202612030153-orient14.proof.mjs
+      - name: Install existing browser harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/orient14"
+          "$RUNNER_TEMP/orient14/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/orient14/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Exercise numbered composition
+        env:
+          ORIENT_BROWSER: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/orient14-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612030153/
+          "$RUNNER_TEMP/orient14/bin/python" tools/satnav/orient14-browser.py
+
+
   g203-dock-browser:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04
