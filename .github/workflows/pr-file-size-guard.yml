@@ -50,7 +50,7 @@ jobs:
       - name: Install browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/g203"
-          "$RUNNER_TEMP/g203/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/g203/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/g203/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Verify integrated candidate and agent regressions
         run: |
@@ -123,7 +123,7 @@ jobs:
       - name: Install browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/g203-soak"
-          "$RUNNER_TEMP/g203-soak/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/g203-soak/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/g203-soak/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Thirty-minute matched mixed-use soak
         env:
@@ -184,7 +184,7 @@ jobs:
       - name: Install isolated browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/unified-agent1"
-          "$RUNNER_TEMP/unified-agent1/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/unified-agent1/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/unified-agent1/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Unified shell and GPS continuity
         env:
@@ -279,7 +279,7 @@ jobs:
       - name: Install isolated browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/satnav-convergence"
-          "$RUNNER_TEMP/satnav-convergence/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-convergence/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/satnav-convergence/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Combined composition real browser and continuous GPS
         env:
@@ -324,7 +324,7 @@ jobs:
       - name: Install browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/satnav-compact-python"
-          "$RUNNER_TEMP/satnav-compact-python/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-compact-python/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/satnav-compact-python/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Real GridAtlas phone selection and GPS
         env:
@@ -366,7 +366,7 @@ jobs:
       - name: Install the mobile browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/satnav-field"
-          "$RUNNER_TEMP/satnav-field/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-field/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/satnav-field/bin/python" -m playwright install --with-deps ${{ matrix.browser }}
       - name: Exercise waypoint navigation on the composed mobile map
         env:
@@ -407,7 +407,7 @@ jobs:
       - name: Install isolated Playwright Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/satnav-line-python"
-          "$RUNNER_TEMP/satnav-line-python/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-line-python/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/satnav-line-python/bin/python" -m playwright install --with-deps chromium
       - name: Real map taps, basemap switches and simulated line tracking
         env:
@@ -440,7 +440,7 @@ jobs:
       - name: Install isolated Playwright Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/satnav-python"
-          "$RUNNER_TEMP/satnav-python/bin/python" -m pip install --require-virtualenv playwright==1.63.0
+          "$RUNNER_TEMP/satnav-python/bin/python" -m pip install --require-virtualenv playwright==1.64.0
           "$RUNNER_TEMP/satnav-python/bin/python" -m playwright install --with-deps chromium
       - name: Run actual native SatNav and pinned compass handoff
         run: |
