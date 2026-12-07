@@ -356,3 +356,489 @@ No claim without an evidence key. Code committed is different from code executed
 This handover is issued under the authority of CC-001 and the Course of Time. It records the current A04 contribution and provides executable reproduction commands and clearly labelled integration practice for the swarm. It does not accept a milestone or promote production.
 
 END OF AGENT 04 TURN 02 HANDOVER.
+
+
+POST-CI ADDENDUM — VERIFIED EXECUTION AND COPYABLE SOURCE
+
+Full hosted workflow 47937613331 completed SUCCESS at code head 7b4833704f87970568b67c7ab076d1650ed0dd51. The dedicated memory job 147042329161 passed 13/13. The size guard and remaining applicable jobs completed successfully at that code head. The new text handover is documentation only, not an application change. A06 acknowledged the auxiliary reservation interface in Neural Link comment 7498599563. A03's later bounded physical-tile receipt is still not evidence of complete geography or browser HTTPS publication; A05 now explicitly requires coverage:'complete' after independent verification. The A04 raw ready status does not assert complete graph coverage. Preserve that stricter interface. Do not use the diagnostic sample for live route availability.
+
+APPENDIX A — EXACT TESTED IMPLEMENTATION
+Source: https://github.com/Ventusltd/gridatlas/blob/7b4833704f87970568b67c7ab076d1650ed0dd51/memory/gridatlas-browser-memory.mjs
+Blob SHA: 71dba79fa24d54698f93a1c38012d786eab76c01
+
+// CC-001: shared demand policy for large procedural GridAtlas layers.
+ // Candidate only; no map, GPS watch, DuckDB instance or live composition change.
+import {tileCover,tileIdentity} from "../tools/vedic/regional-core.mjs";
+import {createShardSession} from "../tools/vedic/regional-io.mjs";
+
+export const DEFAULT_POLICY=Object.freeze({
+  pitch:2048, radius:10000, corridorRadius:1024,
+  maxBytes:24*1024*1024,maxEntries:16,maxConcurrent:2
+});
+const keyOf=(i,j)=>i+"/"+j;
+const distance=(p,t)=>{
+  const dx=Math.max(t.e0-p[0],0,p[0]-t.e0-t.size);
+  const dy=Math.max(t.n0-p[1],0,p[1]-t.n0-t.size);
+  return Math.hypot(dx,dy);
+};
+const mmPoint=p=>{
+  if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))throw RangeError("projected point required");
+  return p.map(x=>Math.round(x*1000)/1000);
+};
+
+// Catalogue entries have i,j,url,bytes,sha256. Caller authenticates the
+// immutable manifest and supplies a bounded upcoming route, not the entire trip.
+export function planDemand({center,upcoming=[],catalogue,dataset,revision,representation,
+  crs="EPSG:27700",policy={}}){
+  const p={...DEFAULT_POLICY,...policy};
+  if(![p.maxBytes,p.maxEntries,p.maxConcurrent].every(v=>Number.isSafeInteger(v)&&v>0)
+    ||!Number.isFinite(p.pitch)||p.pitch<=0||!Number.isFinite(p.radius)||p.radius<0
+    ||!Number.isFinite(p.corridorRadius)||p.corridorRadius<0)throw RangeError("policy");
+  const c=mmPoint(center);
+  const local=tileCover([c],{pitch:p.pitch,radius:p.radius});
+  const route=upcoming.length?tileCover([c,...upcoming.map(mmPoint)],
+    {pitch:p.pitch,radius:p.corridorRadius}):[];
+  const map=new Map();
+  for(const t of [...local,...route])map.set(keyOf(t.i,t.j),t);
+  const routeKeys=new Set(route.map(t=>keyOf(t.i,t.j)));
+  const sorted=[...map.values()].sort((a,b)=>
+    Number(!routeKeys.has(keyOf(a.i,a.j)))-Number(!routeKeys.has(keyOf(b.i,b.j)))
+    ||distance(c,a)-distance(c,b)||a.j-b.j||a.i-b.i);
+  const entries=new Map();
+  for(const e of catalogue){
+    if(!Number.isSafeInteger(e.i)||!Number.isSafeInteger(e.j))throw RangeError("catalogue coordinates");
+    const k=keyOf(e.i,e.j);
+    if(entries.has(k))throw Error("duplicate catalogue tile");
+    entries.set(k,e);
+  }
+  const desired=[],missing=[],deferred=[],missingKeys=[],deferredKeys=[],empty=[],known=[];
+  const identityFor=(i,j)=>tileIdentity({dataset,revision,crs,pitch:p.pitch,origin:[0,0],i,j,representation});
+  let reserved=0;
+  for(const t of sorted){
+    const k=keyOf(t.i,t.j),e=entries.get(k),key=identityFor(t.i,t.j);
+    if(!e){missing.push(k);missingKeys.push(key);continue;}
+    if(e.state==="empty"){
+      if(e.coverageVerified!==true||typeof e.coverageEvidence!=="string"||!e.coverageEvidence.trim()
+        ||typeof e.sourceSha256!=="string"||!/^[0-9a-f]{64}$/.test(e.sourceSha256)
+        ||e.bytes!==undefined||e.url!==undefined||e.sha256!==undefined)throw Error("unverified empty coverage");
+      const item={key,state:"empty",coverageEvidence:e.coverageEvidence,sourceSha256:e.sourceSha256};
+      known.push(item);empty.push(item);continue;
+    }
+    if(e.state!==undefined&&e.state!=="data")throw Error("unsupported catalogue state");
+    if(!Number.isSafeInteger(e.bytes)||e.bytes<1||!/^[0-9a-f]{64}$/.test(e.sha256))throw Error("invalid catalogue integrity");
+    const u=new URL(e.url);
+    if(u.protocol!=="https:"||u.username||u.password)throw Error("HTTPS shard required");
+    const item={key,url:e.url,bytes:e.bytes,sha256:e.sha256};
+    known.push(item);
+    const peak=e.bytes*3+65536; // same raw admission estimate as VEDIC
+    if(!Number.isSafeInteger(peak)||reserved+peak>p.maxBytes||desired.length>=p.maxEntries){
+      deferred.push(k);deferredKeys.push(key);continue;
+    }
+    reserved+=peak;
+    desired.push(item);
+  }
+  return {desired,missing,deferred,missingKeys,deferredKeys,empty,known,requested:sorted.length,reservedRawEstimate:reserved,
+    complete:missing.length===0&&deferred.length===0};
+}
+
+// One session per coordinated workload. Do not instantiate one for every
+// checkbox: share across layer views. Global aggregation of multiple sessions
+// and decoded/render memory accounting must be engineered before deployment.
+export function createBrowserMemory({policy={},fetcher,subtle}={}){
+  const p={...DEFAULT_POLICY,...policy};
+  const session=createShardSession({...p,fetcher,subtle});
+  let signature=null,closed=false;
+  return {
+    update(input){
+      if(closed)throw Error("memory session closed");
+      const plan=planDemand({...input,policy:p});
+      const next=JSON.stringify(plan.desired);
+      if(next!==signature){session.setDesired(plan.desired);signature=next;}
+      return plan;
+    },
+    borrow:session.borrow,
+    idle:session.idle,
+    snapshot:session.snapshot,
+    async close(){closed=true;signature=null;return session.close();}
+  };
+}
+
+/** One coordinator for multiple layer consumers, sharing the inherited transport.
+ * Priorities are caller-supplied integers (higher first). A plan is admission,
+ * never proof of verified or decoded graph coverage. */
+export function createPageMemory({policy={},fetcher,subtle,auxiliaryMaxBytes=0}={}){
+  if(!Number.isSafeInteger(auxiliaryMaxBytes)||auxiliaryMaxBytes<0)throw RangeError("auxiliary budget");
+  const leases=new Map();let auxiliaryBytes=0,peakAuxiliaryBytes=0;
+  function reserveAuxiliary(id,{bytes,kind}){
+    open();
+    if(!demands.has(id)||!Number.isSafeInteger(bytes)||bytes<=0||
+      typeof kind!=="string"||!kind.trim())throw Error("invalid auxiliary reservation");
+    if(bytes>auxiliaryMaxBytes-auxiliaryBytes)return null;
+    const token=Symbol(kind);
+    leases.set(token,{id,bytes,kind});auxiliaryBytes+=bytes;
+    peakAuxiliaryBytes=Math.max(peakAuxiliaryBytes,auxiliaryBytes);
+    let released=false;
+    return Object.freeze({bytes,kind,release(){
+      if(released)return false;
+      released=true;leases.delete(token);auxiliaryBytes-=bytes;return true;
+    }});
+  }
+  const p={...DEFAULT_POLICY,...policy};
+  const session=createShardSession({...p,fetcher,subtle});
+  let demands=new Map(),admitted=new Map(),signature=null,closed=false;
+  const open=()=>{if(closed)throw Error("memory authority closed");};
+  function reconcile(next){
+    const ordered=[...next.entries()].sort((a,b)=>b[1].priority-a[1].priority ||
+      (a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    const candidates=new Map(),identities=new Map();
+    for(const [,d] of ordered)for(const entry of d.plan.known){
+      const prior=identities.get(entry.key);
+      if(prior&&(prior.state!==entry.state||prior.sha256!==entry.sha256||prior.bytes!==entry.bytes||
+        prior.sourceSha256!==entry.sourceSha256||prior.coverageEvidence!==entry.coverageEvidence))
+        throw Error("conflicting immutable partition identity");
+      if(!prior)identities.set(entry.key,entry);
+    }
+    for(const [,d] of ordered)for(const entry of d.plan.desired){
+      if(!candidates.has(entry.key))candidates.set(entry.key,entry);
+    }
+    const chosen=new Map();let peak=0;
+    for(const [key,e] of candidates){
+      const cost=e.bytes*3+65536;
+      if(chosen.size>=p.maxEntries||peak+cost>p.maxBytes)continue;
+      chosen.set(key,e);peak+=cost;
+    }
+    const entries=[...chosen.values()];
+    const nextSignature=JSON.stringify(entries);
+    if(nextSignature!==signature){session.setDesired(entries);signature=nextSignature;}
+    demands=next;admitted=chosen;
+  }
+  function status(id){
+    open();const demand=demands.get(id);
+    if(!demand)throw Error("unknown consumer");
+    const failed=new Set(session.snapshot().failed.map(([key])=>JSON.parse(key)[0]));
+    const ready=[],pending=[],rejected=[],deferred=[...demand.plan.deferredKeys],empty=demand.plan.empty.map(e=>e.key);
+    for(const e of demand.plan.desired){
+      if(!admitted.has(e.key)){deferred.push(e.key);continue;}
+      if(failed.has(e.key)){rejected.push(e.key);continue;}
+      if(session.borrow(e.key,()=>{}))ready.push(e.key);else pending.push(e.key);
+    }
+    const missing=[...demand.plan.missingKeys];
+    return {ready,empty,pending,failed:rejected,deferred,missing,
+      complete:missing.length+deferred.length+pending.length+rejected.length===0};
+  }
+  return {
+    updateDemand(id,input,priority=0){
+      open();if(typeof id!=="string"||!id||!Number.isSafeInteger(priority))throw Error("consumer identity or priority");
+      const next=new Map(demands);
+      next.set(id,{priority,plan:planDemand({...input,policy:p})});
+      reconcile(next);return status(id);
+    },
+    removeDemand(id){open();const next=new Map(demands);next.delete(id);reconcile(next);},
+    status,
+    reserveAuxiliary,
+    borrow(id,key,fn){open();if(!demands.get(id)?.plan.desired.some(e=>e.key===key)||!admitted.has(key))return false;
+      return session.borrow(key,fn);},
+    retry(){open();session.setDesired([...admitted.values()]);},
+    idle:session.idle,
+    snapshot(){return {...session.snapshot(),consumers:demands.size,admitted:admitted.size,
+      auxiliaryBytes,peakAuxiliaryBytes,auxiliaryMaxBytes,auxiliaryLeases:leases.size,
+      admissionEstimate:[...admitted.values()].reduce((n,e)=>n+e.bytes*3+65536,0)};},
+    async close(){closed=true;demands.clear();admitted.clear();await session.close();return this.snapshot();}
+  };
+}
+
+/** A03 receipt adapter, not a manifest authenticator or coverage oracle.
+ * Caller MUST authenticate the immutable catalogue before calling. A candidate
+ * receipt is not evidence of public delivery; supply separately verified URL.
+ * Empty requires a synchronous, independent coverage verifier. No zero bytes
+ * or invented payload are submitted to the inherited shard transport. */
+export function adaptPublicationReceipt(receipt,{url,verifyEmpty}={}){
+  if(!receipt||receipt.crs!=="EPSG:27700"||receipt.pitch_m!==2048||
+    JSON.stringify(receipt.origin)!=="[0,0]"||
+    !Number.isSafeInteger(receipt.tile_i)||!Number.isSafeInteger(receipt.tile_j))
+    throw Error("unsupported publication grid");
+  const i=receipt.tile_i,j=receipt.tile_j;
+  if(JSON.stringify(receipt.bounds_projected)!==JSON.stringify([i*2048,j*2048,(i+1)*2048,(j+1)*2048]))
+    throw Error("publication bounds mismatch");
+  if(![receipt.dataset,receipt.revision,receipt.source_timestamp,receipt.attribution,receipt.licence]
+    .every(v=>typeof v==="string"&&v.trim())||
+    typeof receipt.source_sha256!=="string"||!/^[0-9a-f]{64}$/.test(receipt.source_sha256))
+    throw Error("missing provenance");
+  const counts=receipt.counts;
+  if(!counts||Object.keys(counts).sort().join(",")!=="nodes,relations,ways"||
+    !Object.values(counts).every(v=>Number.isSafeInteger(v)&&v>=0))throw Error("invalid record counts");
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  if(!Number.isSafeInteger(total))throw Error("record count overflow");
+  const identity={dataset:receipt.dataset,revision:receipt.revision,crs:receipt.crs,representation:"parquet"};
+  if(receipt.status==="verified-empty"){
+    if(total!==0||receipt.parquet!==null||typeof receipt.coverage_evidence!=="string"||
+      !receipt.coverage_evidence.trim()||typeof verifyEmpty!=="function"||verifyEmpty(receipt)!==true)
+      throw Error("empty coverage not independently verified");
+    return {...identity,entry:{i,j,state:"empty",coverageVerified:true,
+      coverageEvidence:receipt.coverage_evidence,sourceSha256:receipt.source_sha256}};
+  }
+  const p=receipt.parquet;
+  if(receipt.status!=="published-candidate"||!p||total===0||p.rows!==total||
+    p.tile_i!==i||p.tile_j!==j||p.duckdb!=="1.3.2"||p.compression!=="ZSTD"||
+    !Number.isSafeInteger(p.bytes)||p.bytes<1||
+    typeof p.sha256!=="string"||!/^[0-9a-f]{64}$/.test(p.sha256)||
+    typeof p.source_sha256!=="string"||!/^[0-9a-f]{64}$/.test(p.source_sha256)||
+    typeof url!=="string")throw Error("invalid publication or missing verified URL");
+  const endpoint=new URL(url);
+  if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password)throw Error("HTTPS shard required");
+  return {...identity,entry:{i,j,url,bytes:p.bytes,sha256:p.sha256}};
+}
+
+
+APPENDIX B — EXACT TESTED REGRESSIONS
+Source: https://github.com/Ventusltd/gridatlas/blob/7b4833704f87970568b67c7ab076d1650ed0dd51/memory/gridatlas-browser-memory.test.mjs
+Blob SHA: 4bf3be3df0ff274636393a580dd8a716e5fa8956
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash,webcrypto} from "node:crypto";
+import {tileCover} from "../tools/vedic/regional-core.mjs";
+import {planDemand,createBrowserMemory} from "./gridatlas-browser-memory.mjs";
+
+const center=[1024,1024], data=Uint8Array.of(1,2,3);
+const sha256=createHash("sha256").update(data).digest("hex");
+const row=t=>({i:t.i,j:t.j,url:"https://example.invalid/"+t.i+"/"+t.j,bytes:data.length,sha256});
+const catalogue=tileCover([center],{radius:10000}).map(row);
+const base={center,catalogue,dataset:"roads",revision:"r1",representation:"parquet"};
+
+test("10km circle is larger than a 10km square; admission remains bounded",()=>{
+  const plan=planDemand(base);
+  assert.equal(plan.requested,catalogue.length);
+  assert.ok(plan.requested>16);
+  assert.equal(plan.desired.length,16);
+  assert.ok(plan.reservedRawEstimate<=24*1024*1024);
+  assert.equal(plan.missing.length,0);
+  assert.equal(plan.complete,false);
+  assert.equal(plan.deferred.length+plan.desired.length,plan.requested);
+});
+
+test("upcoming corridor gets priority, overlapping tiles are unique",()=>{
+  const plan=planDemand({...base,upcoming:[[5120,1024]]});
+  const ids=plan.desired.map(x=>JSON.parse(x.key));
+  assert.ok(ids.some(x=>x[8]===2&&x[9]===0));
+  assert.equal(new Set(plan.desired.map(x=>x.key)).size,plan.desired.length);
+});
+
+test("missing, oversized and duplicate data are not silently accepted",()=>{
+  const plan=planDemand({...base,catalogue:[{...catalogue[0],bytes:100*1024*1024}]});
+  assert.equal(plan.desired.length,0);
+  assert.equal(plan.deferred.length,1);
+  assert.equal(plan.missing.length,plan.requested-1);
+  assert.throws(()=>planDemand({...base,catalogue:[catalogue[0],catalogue[0]]}),/duplicate/);
+  assert.throws(()=>planDemand({...base,catalogue:[{...catalogue[0],sha256:"bad"}]}),/integrity/);
+});
+
+test("verified session reuses identical demand and closes",async()=>{
+  let calls=0;
+  const memory=createBrowserMemory({policy:{radius:0,maxEntries:1},
+    subtle:webcrypto.subtle,fetcher:async()=>{calls++;return new Response(data);}});
+  const input={...base,catalogue:[row({i:0,j:0})]};
+  const plan=memory.update(input);
+  await memory.idle();
+  assert.equal(calls,1);
+  assert.equal(memory.borrow(plan.desired[0].key,b=>assert.deepEqual(b,data)),true);
+  memory.update(input);
+  await memory.idle();
+  assert.equal(calls,1);
+  await memory.close();
+  assert.equal(memory.snapshot().rawOwnedBytes,0);
+  assert.throws(()=>memory.update(input),/closed/);
+});
+
+test("page authority shares one immutable download and enforces aggregate admission",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1,maxConcurrent:1},
+    subtle:webcrypto.subtle,fetcher:async()=>{calls++;return new Response(data);}});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("road-display",shared);
+  page.updateDemand("footpaths",shared,1);
+  await page.idle();
+  assert.equal(calls,1);
+  assert.equal(page.status("road-display").ready.length,1);
+  assert.equal(page.status("footpaths").complete,true);
+  const other={...base,center:[3072,1024],catalogue:[row({i:1,j:0})]};
+  page.updateDemand("active-route",other,10);
+  await page.idle();
+  assert.equal(page.status("active-route").complete,true);
+  assert.equal(page.status("road-display").deferred.length,1);
+  assert.equal(page.snapshot().admitted,1);
+  assert.equal(page.snapshot().resident,1);
+  assert.equal(calls,2);
+  page.removeDemand("active-route");
+  await page.idle();
+  assert.equal(page.status("footpaths").complete,true);
+  assert.equal(calls,3);
+  await page.close();
+  assert.equal(page.snapshot().rawOwnedBytes,0);
+});
+
+test("page authority rejects conflicting immutable identities without replacing existing demand",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:2},
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("one",shared);
+  assert.throws(()=>page.updateDemand("two",{...shared,catalogue:[{...shared.catalogue[0],sha256:"0".repeat(64)}]}),/conflicting/);
+  await page.idle();
+  assert.equal(page.snapshot().consumers,1);
+  assert.equal(page.status("one").complete,true);
+  await page.close();
+});
+
+test("page authority distinguishes failed transport from admission and retries explicitly",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},
+    subtle:webcrypto.subtle,fetcher:async()=>++calls===1?new Response("bad"):new Response(data)});
+  const input={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("route",input);
+  await page.idle();
+  assert.equal(page.status("route").failed.length,1);
+  assert.equal(page.status("route").complete,false);
+  page.retry();
+  await page.idle();
+  assert.equal(page.status("route").complete,true);
+  assert.equal(calls,2);
+  await page.close();
+});
+
+test("canonical keys and authenticated empty coverage require no payload",async()=>{
+  const {createPageMemory,adaptPublicationReceipt}=await import("./gridatlas-browser-memory.mjs");
+  const receipt={dataset:"roads",revision:"r1",crs:"EPSG:27700",pitch_m:2048,origin:[0,0],
+    tile_i:0,tile_j:0,bounds_projected:[0,0,2048,2048],source_timestamp:"fixture",
+    attribution:"fixture",licence:"fixture",source_sha256:sha256,counts:{nodes:0,ways:0,relations:0},
+    status:"verified-empty",parquet:null,coverage_evidence:"fixture-proof"};
+  assert.throws(()=>adaptPublicationReceipt(receipt),/independently/);
+  assert.throws(()=>adaptPublicationReceipt(receipt,{verifyEmpty:async()=>true}),/independently/);
+  const {entry,...identity}=adaptPublicationReceipt(receipt,{verifyEmpty:r=>r.coverage_evidence==="fixture-proof"});
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},subtle:webcrypto.subtle,
+    fetcher:async()=>{calls++;return new Response(data);}});
+  const input={...identity,center,catalogue:[entry]};
+  const state=page.updateDemand("empty",input);
+  assert.equal(state.complete,true);assert.equal(state.empty.length,1);
+  assert.equal(JSON.parse(state.empty[0])[8],0);
+  assert.equal(page.borrow("empty",state.empty[0],()=>assert.fail()),false);
+  assert.throws(()=>page.updateDemand("conflict",{...input,catalogue:[row({i:0,j:0})]}),/conflicting/);
+  assert.equal(page.snapshot().consumers,1);
+  assert.equal(calls,0);
+  const missing=page.updateDemand("missing",{...input,catalogue:[]});
+  assert.deepEqual(missing.missing,state.empty);
+  assert.equal(missing.complete,false);
+  await page.close();
+});
+
+test("publication receipt maps the A03 schema without asserting delivery",async()=>{
+  const {adaptPublicationReceipt}=await import("./gridatlas-browser-memory.mjs");
+  const receipt={dataset:"roads",revision:"r1",crs:"EPSG:27700",pitch_m:2048,origin:[0,0],
+    tile_i:0,tile_j:0,bounds_projected:[0,0,2048,2048],source_timestamp:"fixture",
+    attribution:"fixture",licence:"fixture",source_sha256:sha256,counts:{nodes:1,ways:0,relations:0},
+    status:"published-candidate",parquet:{tile_i:0,tile_j:0,rows:1,duckdb:"1.3.2",
+      compression:"ZSTD",source_sha256:sha256,sha256,bytes:3}};
+  assert.throws(()=>adaptPublicationReceipt(receipt),/missing verified URL/);
+  assert.throws(()=>adaptPublicationReceipt({...receipt,bounds_projected:[0,0,1,1]},{url:"https://example.invalid/fixture"}),/bounds/);
+  assert.throws(()=>adaptPublicationReceipt(receipt,{url:"http://example.invalid/fixture"}),/HTTPS/);
+  assert.deepEqual(adaptPublicationReceipt(receipt,{url:"https://example.invalid/fixture"}).entry,
+    {i:0,j:0,url:"https://example.invalid/fixture",bytes:3,sha256});
+});
+
+test("auxiliary reservations are aggregate, release once and survive demand removal",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},auxiliaryMaxBytes:100,
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("decode",shared);page.updateDemand("graph",shared);
+  const copy=page.reserveAuxiliary("decode",{bytes:60,kind:"private-copy"});
+  assert.equal(page.reserveAuxiliary("graph",{bytes:41,kind:"graph-estimate"}),null);
+  const graph=page.reserveAuxiliary("graph",{bytes:40,kind:"graph-estimate"});
+  assert.equal(page.snapshot().auxiliaryBytes,100);
+  page.removeDemand("decode");
+  assert.equal(page.snapshot().auxiliaryBytes,100);
+  assert.equal(copy.release(),true);assert.equal(copy.release(),false);
+  assert.equal(page.snapshot().auxiliaryBytes,40);
+  const closed=await page.close();
+  assert.equal(closed.auxiliaryBytes,40);
+  assert.equal(graph.release(),true);
+  assert.equal(page.snapshot().auxiliaryBytes,0);
+  assert.equal(page.snapshot().peakAuxiliaryBytes,100);
+  assert.throws(()=>page.reserveAuxiliary("graph",{bytes:1,kind:"copy"}),/closed/);
+});
+
+test("deferred identities are canonical and conflicts include deferred records",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:1,maxBytes:100000},
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const input={...base,catalogue:[{...row({i:0,j:0}),bytes:100000}]};
+  const state=page.updateDemand("oversize",input);
+  assert.equal(state.deferred.length,1);
+  assert.equal(JSON.parse(state.deferred[0])[8],0);
+  assert.throws(()=>page.updateDemand("conflict",{...input,catalogue:[row({i:0,j:0})]}),/conflicting/);
+  await page.close();
+});
+
+
+APPENDIX C — CURRENT MEMORY README
+Source: https://github.com/Ventusltd/gridatlas/blob/7b4833704f87970568b67c7ab076d1650ed0dd51/memory/README.md
+Blob SHA: bdf22d508686fcbba374e5aa57759be5b041f656
+
+# GridAtlas browser memory — procedural large layers
+
+CC-001 / Course of Time · 7 December 2026
+
+**Principle:** acquire nationally, store centrally, stream locally, compute procedurally. A national database of roads, footpaths, substations, terrain or other infrastructure must not imply national browser memory residency.
+
+## Starter module
+
+[gridatlas-browser-memory.mjs](./gridatlas-browser-memory.mjs) is a candidate demand planner over existing VEDIC `tileCover`, `tileIdentity` and `createShardSession`. It is not installed in the live composition. No replacement map, navigation engine or DuckDB instance.
+
+- Keep an authenticated immutable geographic catalogue; use 2,048 m physical tiles (EPSG:27700 for UK roads; other products must explicitly declare compatible CRS and pitch).
+- For local navigation, request a true 10 km radius, not a 10 × 10 km square. For an active journey, prioritise the bounded upcoming route corridor and its junctions.
+- Map-only viewing should request visible-area data at suitable zoom, using the existing layer delivery path. Future viewport policy must be separate from navigation demand.
+- Default candidate raw transfer/residency budget: 24 MiB, 16 admitted entries, two concurrent transfers. These are provisional workload limits inherited from prior SatNav constraints, not measured browser capacity. The catalogue can cover more tiles than are admitted. Missing and deferred tiles are explicit; never report a complete graph if required data is absent.
+- Use original OSM node identity for topology. No inferred connections across bridges or tunnels. Long routes require hierarchical or progressive routing, with adequate alternatives and seam continuity; never assume a narrow corridor proves a globally shortest route.
+- Keep the current route as a compact separately budgeted representation. Load upcoming graph partitions; cancel stale transfers and release unneeded references under pressure using VEDIC. Cache identities include dataset, revision, CRS, representation, pitch and tile coordinates.
+- Share one session among views of the same road data. Use the existing GridAtlas DuckDB-WASM broker (`window.__GRIDATLAS_DUCKDB_RUNTIME__`) for analytical/Parquet work; no duplicate WASM heap. Browser-native drawing delivery remains distinct per AGENTS.md.
+- Use the existing MapLibre instance, menu inventory, satellite canvas and GPS watch. Do not intercept or disable existing controls.
+- Keep data acquisition outside the user's movement loop; use published immutable shards, not thousands of public Overpass queries from mobile devices.
+
+## Scope and limitations
+
+The initial planner orders candidates, deduplicates overlapping local and corridor demands and admits only entries within declared raw reservations. The existing shard session verifies HTTPS delivery, exact bytes and SHA-256 and bounds transfer concurrency. It may retain undesired cached bytes until pressure requires eviction. Identical demand is not resubmitted automatically after a failure; explicit retry policy is future work. Use an authenticated catalogue, bounded upcoming route and projected metre coordinates. This module does not decode Parquet, register layers, execute routing, measure total browser memory or establish national coverage.
+
+Raw buffer estimates (3 × source bytes + 65,536 bytes) are **not** total process memory. Before enabling a live cartridge, measure decoded Arrow/JSON, WASM memory, graph/route objects, MapLibre worker and GPU allocations, network buffers and simultaneous workloads. Establish a page-wide aggregate admission budget rather than multiplying a per-session allowance. Close query connections and release temporary tables, buffers, object URLs and sources when no longer needed. No promise of immediate garbage collection.
+
+Required verification before integration: repeated pans and journeys, cross-tile and revision changes, missing/oversized shards, cancelled and delayed requests, cache reuse, peak resource measurements, both Chromium and WebKit mobile browsers, and preserved menu controls. Long journeys must not be limited to the active radius. Keep all accepted production tests unchanged.
+
+## Existing foundations
+
+- [VEDIC core](../tools/vedic/regional-core.mjs)
+- [VEDIC transport](../tools/vedic/regional-io.mjs)
+- [Shared DuckDB browser bridge](../atlas/cartridges/202609241251-streaming-parquet-bridge-v9-5.js)
+- [Data Grid GB DuckDB/Parquet methods](https://github.com/Ventusltd/data-grid-gb/blob/ad88ffbb3711a3c80261074311c3fc92b4430a9d/repd_columnar/export.py)
+- [Road layer catalogue](https://github.com/Ventusltd/roads-local/blob/3c91de08d834364bb7abdcee78587f0a051cab2e/columnar/layers.json)
+- [National road references](https://github.com/Ventusltd/roads-national/blob/946820056b9ebddab80e8515d7f911335e3dde90/manifest.json)
+
+The same policy is intended for roads, walking paths, high-density electricity networks, LiDAR/terrain, buildings and similar large geographical layers, subject to appropriate per-product resolution, data licensing, memory measurement and transport adapters.
+
+Production composition and immutable shells remain untouched.
+
+## A04 shared raw admission candidate
+
+Use one `createPageMemory()` per application page, injected into consumers. Each consumer calls `updateDemand(id, input, priority)`, `status(id)`, `borrow(id,key,fn)` and `removeDemand(id)`. Higher integer priority wins; ties use consumer ID. The inherited transport is shared, including its transfer reservations and bounded cache. Consumers requesting the same immutable identity share one payload. Conflicting digests or lengths for an admitted candidate identity are rejected. `status` distinguishes pending, failed, ready, deferred and missing; ready means hash-verified raw bytes only. Explicit `retry()` retries failed transfers. Call `close()` at terminal page disposal.
+
+This is a candidate raw-data coordinator, not an installed cartridge. Each consumer initially uses the existing local demand planner before global arbitration; this is not a globally optimal scheduler. Catalogue paging, authenticated empty-coverage receipts, viewport-specific demand, per-dataset projection/pitch, decoded/GPU/route memory accounting and browser measurements remain outstanding. Missing/deferred geography is currently expressed as tile coordinates for individual planning and immutable identity for aggregate deferral; consumers must not infer graph completeness from either. No real-road or mobile-browser result is implied by controlled tests.
+
+## A04 turn 02: canonical receipts and estimated auxiliary reservations
+
+`createPageMemory.status(id)` now returns canonical VEDIC identity strings for all states, including `empty`. Legacy `planDemand.missing/deferred` remain coordinate strings; its new `missingKeys/deferredKeys` are canonical. `adaptPublicationReceipt(receipt,{url,verifyEmpty})` maps the A03 publication gate's GB schema; caller must authenticate the manifest and independently confirm delivery URL or empty-coverage evidence. No arbitrary receipt status establishes public access. A05 may map an empty key to a verified empty source only after that upstream evidence. Ready remains raw-byte verification, not decoded graph readiness. Northern Ireland remains blocked pending an agreed projection.
+
+`createPageMemory({auxiliaryMaxBytes})` adds a separate explicitly estimated auxiliary ledger, disabled by default (zero). `reserveAuxiliary(id,{bytes,kind})` returns a release-once lease or null under pressure. Hold reservations through the actual lifetime of private copies, decoder buffers, graph and retained route allocations; do not release on demand removal or close before actual ownership ends. `snapshot()` reports current and peak auxiliary reservations, not process memory. The raw cap and auxiliary cap are separate; integrators must choose both together with measured mobile evidence. No actual DuckDB allocation or heap/GPU measurement is implemented here.
+
+
+END OF COPYABLE ENGINEERING APPENDICES.
