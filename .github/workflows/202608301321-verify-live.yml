@@ -488,3 +488,94 @@ jobs:
           path: work/served-homepage.json
           if-no-files-found: warn
           retention-days: 90
+
+  publish-satnav-normal:
+    if: >-
+      github.event_name == 'push'
+      && github.event.head_commit.message == 'Publish pinned SatNav as current GridAtlas service'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    concurrency:
+      group: gridatlas-satnav-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout current GridAtlas
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 1
+          token: ${{ secrets.GRIDATLAS_SCOPE_TOKEN || github.token }}
+      - name: Checkout pinned SatNav source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Ventusltd/testcode
+          ref: b258661c6bd2a6d08d56ee140bc1ca52f491dc71
+          path: work/satnav-source
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - name: Build and byte-verify pinned release
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/satnav-deps" --no-save --package-lock=false --ignore-scripts maplibre-gl@3.6.2
+          echo 'c46084df69bbaa995b301a515274a86ec53905c78459b80dccbc27a0c0b8d13b  '"$RUNNER_TEMP/satnav-deps/node_modules/maplibre-gl/dist/maplibre-gl.js" | sha256sum -c -
+          echo '731181d400d65a8b09d842f55b70bc4dc11010b15b8549e2c65a69d233fbdd2e  '"$RUNNER_TEMP/satnav-deps/node_modules/maplibre-gl/dist/maplibre-gl.css" | sha256sum -c -
+          curl --fail --silent --show-error --max-time 60 --max-filesize 371462 -o "$RUNNER_TEMP/topology.json" 'https://raw.githubusercontent.com/Ventusltd/neural-link-between-agents/62b7eac15510397c2f1e4f79da3981fe82de68a9/SESSIONS/2026-12-02-SATNAV-ORIENT-20/FIXTURES/vedic-e02-osm-oxford/contents/topology.json'
+          echo '50372236298639e6f1d35c9059c755716614b5ddcfa4bd177837514e689ed7d6  '"$RUNNER_TEMP/topology.json" | sha256sum -c -
+          GITHUB_SHA=b258661c6bd2a6d08d56ee140bc1ca52f491dc71 python3 work/satnav-source/sandbox/satnav-cc001-app/build.py "$RUNNER_TEMP/satnav-release" "$RUNNER_TEMP/topology.json" "$RUNNER_TEMP/satnav-deps/node_modules/maplibre-gl/dist"
+          (cd "$RUNNER_TEMP/satnav-release" && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          import pathlib,hashlib,os,json
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"satnav-release"
+          index=root/"satnav-cc001-app/index.html"
+          text=index.read_text()
+          assert "SatNav experimental Oxford pilot" in text
+          index.write_text(text.replace("SatNav experimental Oxford pilot","GridAtlas SatNav"))
+          files=sorted(p for p in root.rglob("*") if p.is_file() and p.name!="SHA256SUMS")
+          (root/"SHA256SUMS").write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.relative_to(root).as_posix()+"\n" for p in files))
+          meta=json.loads((root/"satnav-cc001-app/build.json").read_text())
+          assert meta["sourceCommit"]=="b258661c6bd2a6d08d56ee140bc1ca52f491dc71"
+          assert meta["coverage"]=="Oxford bounded pilot"
+          assert meta["approvedImageryConfig"] is None
+          PY
+          (cd "$RUNNER_TEMP/satnav-release" && sha256sum -c SHA256SUMS)
+      - name: Retain native tests without weakening assertions
+        run: |
+          cd work/satnav-source
+          node --test sandbox/satnav-cc001-app/route-camera.test.mjs sandbox/satnav-wave20-a14/gps.test.mjs sandbox/satnav-wave20-a17/browser-gps.test.mjs sandbox/satnav-wave20-a15/junction.test.mjs sandbox/satnav-composed-public-walk/arrival.test.mjs sandbox/satnav-wave20-a19/inherited-gps-junction.test.mjs sandbox/satnav-wave20-a18/app.test.mjs sandbox/satnav-wave20-a08/satellite-style.test.mjs sandbox/satnav-composed-public-walk/fresh-road/map-lifecycle.test.mjs
+      - name: Test the actual packaged browser app in Chromium and WebKit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright==1.57.0
+          python3 -m playwright install --with-deps chromium webkit
+          for engine in chromium webkit; do
+            xvfb-run -a python3 work/satnav-source/sandbox/satnav-cc001-app/browser_e2e.py "$RUNNER_TEMP/satnav-release" "$engine" b258661c6bd2a6d08d56ee140bc1ca52f491dc71 "$RUNNER_TEMP/satnav-evidence/$engine"
+          done
+      - name: Publish normal versioned GridAtlas SatNav service
+        shell: bash
+        run: |
+          set -euo pipefail
+          path="atlas/satnav/releases/b258661c6bd2a6d08d56ee140bc1ca52f491dc71"
+          test ! -e "$path"
+          mkdir -p "$path" atlas/satnav
+          cp -a "$RUNNER_TEMP/satnav-release/." "$path/"
+          (cd "$path" && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          from pathlib import Path
+          url="./releases/b258661c6bd2a6d08d56ee140bc1ca52f491dc71/satnav-cc001-app/index.html"
+          Path("atlas/satnav/index.html").write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GridAtlas SatNav</title><meta http-equiv="refresh" content="0;url='+url+'"></head><body><a href="'+url+'">Open GridAtlas SatNav</a></body></html>\n')
+          PY
+          git add atlas/satnav
+          test "$(git diff --cached --name-only | grep -Ec '^atlas/satnav/' || true)" -gt 10
+          test "$(git diff --cached --name-only | grep -Evc '^atlas/satnav/' || true)" -eq 0
+          git config user.name gridatlas-satnav-release
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -m 'Publish GridAtlas SatNav from pinned CC-001 source b258661c'
+          git push origin HEAD:main
+          echo 'Published route: https://ventusltd.github.io/gridatlas/atlas/satnav/' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Source b258661c6bd2a6d08d56ee140bc1ca52f491dc71; bounded Oxford road coverage, satellite entitlement unavailable; WebKit landscape camera assertion previously failed.' >> "$GITHUB_STEP_SUMMARY"
