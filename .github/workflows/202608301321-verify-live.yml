@@ -24,13 +24,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'live-bytes = read-only public byte check; served-homepage = read-only www.globalgrid2050.com check; twin = read-only rebuild of the live generation from its pinned source, with preservation and keys; build-deploy-verify = compile, push to main and publish a streaming-road cartridge'
+        description: 'publish-pages = deploy current static tree; live-bytes = read-only public byte check; served-homepage = read-only www.globalgrid2050.com check; twin = read-only rebuild of the live generation from its pinned source, with preservation and keys; build-deploy-verify = compile, push to main and publish a streaming-road cartridge'
         type: choice
         options:
           - live-bytes
           - served-homepage
           - twin
           - build-deploy-verify
+          - publish-pages
         default: live-bytes
       compare_ref:
         description: 'live-bytes only: the committed ref whose bytes the public site must equal'
@@ -45,6 +46,84 @@ permissions:
   pages: write
 
 jobs:
+
+  publish-pages:
+    # Static publication of the already committed tree; no Jekyll or rebuild.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || inputs.mode == 'publish-pages')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: gridatlas-pages-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout exact publication tree
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Stage tracked static files and verify existing SatNav
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/gridatlas-site"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/gridatlas-site"
+          cd "$RUNNER_TEMP/gridatlas-site"
+          test -s index.html
+          test -s atlas/index.html
+          test -s atlas/current.json
+          test -s CNAME
+          test -s atlas/satnav/index.html
+          release=atlas/satnav/releases/b258661c6bd2a6d08d56ee140bc1ca52f491dc71
+          (cd "$release" && sha256sum -c SHA256SUMS)
+          jq -e '.sourceCommit == "b258661c6bd2a6d08d56ee140bc1ca52f491dc71"' "$release/satnav-cc001-app/build.json"
+      - name: Upload full static site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/gridatlas-site
+      - name: Deploy exact static site
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify publicly served SatNav release and existing GridAtlas pointer
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/gridatlas-site"
+          base="${PAGE_URL%/}"
+          release=atlas/satnav/releases/b258661c6bd2a6d08d56ee140bc1ca52f491dc71
+          verify() {
+            local path="$1" attempt
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 30 -H 'Cache-Control: no-cache' "$base/$path?sha=$GITHUB_SHA&attempt=$attempt" -o "$RUNNER_TEMP/gridatlas-public-check" && cmp -s "$site/$path" "$RUNNER_TEMP/gridatlas-public-check"; then
+                echo "Public bytes match: $path"
+                return 0
+              fi
+              sleep 5
+            done
+            echo "::error::Public bytes not verified: $path"
+            return 1
+          }
+          verify index.html
+          verify atlas/index.html
+          verify atlas/current.json
+          verify atlas/satnav/index.html
+          verify "$release/SHA256SUMS"
+          while read -r digest path; do
+            verify "$release/$path"
+          done < "$site/$release/SHA256SUMS"
+
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -299,7 +378,7 @@ jobs:
           compression-level: 6
 
   live-bytes:
-    needs: [changes, build-deploy-verify]
+    needs: [changes, build-deploy-verify, publish-pages]
     # Runs after the builder when it ran, and on its own otherwise. Skipped only
     # for a dispatch that asked for the builder (which verifies its own deploy).
     if: >-
@@ -307,6 +386,8 @@ jobs:
       && needs.changes.result == 'success'
       && needs.build-deploy-verify.result != 'failure'
       && needs.build-deploy-verify.result != 'cancelled'
+      && needs.publish-pages.result != 'failure'
+      && needs.publish-pages.result != 'cancelled'
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'build-deploy-verify')
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'served-homepage')
       && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'twin')
