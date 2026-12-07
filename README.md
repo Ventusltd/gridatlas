@@ -266,3 +266,11 @@ Publication correction checkpoint (1 December 2026): PR #133 head dc93d1b8a66b1a
 ### Owner-test release integration (1 December 2026)
 
 PR #134 retains both existing browser matrices and the nine-workflow architecture. Integrated source `08a6f6a8ead194dd527084e6886b882533b6e600` combines PR #132 and #133. Candidate cut `488cdaf92a1f4d561d577d17ae6dcf82beea126b` adds two immutable compositions: V9.199 planning (`202612012117`, 11 cartridges) and V9.200 walking (`202612012118`, 18 cartridges). Both use the same corrected regional native engine and UKPN data/card bytes. Layer inventory: 61 native + 3 Pipeline News = 64. Walking direct-leg limit: 2 km. Physical iPhone acceptance and public Pages deployment are outstanding; live pointer remains V9.197. Browser gates must test the actual numbered routes before preview merge. These are not claims of a public release.
+
+## Procedural large layers and browser memory
+
+See [GridAtlas browser memory](memory/README.md) and the starter module
+[`gridatlas-browser-memory.mjs`](memory/gridatlas-browser-memory.mjs) for the
+shared VEDIC-based demand policy for roads, pedestrian paths and other large
+geographical datasets. National storage is not national browser residency.
+Candidate code is not an installed application cartridge.

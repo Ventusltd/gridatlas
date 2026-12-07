@@ -88,7 +88,8 @@ export function createShardSession({maxBytes,maxEntries=64,maxConcurrent=2,fetch
   async function close(){
     closed=true;desired.clear();pool.clear();for(const x of active.values())x.controller.abort();
     residents.clear();failed.clear();await idle();
-    // Pool metadata is intentionally not reused after terminal close.
+    // Drop pool metadata only after all cancelled transfers have actually settled.
+    pool.dispose();
     return snapshot();
   }
   return {setDesired,borrow,idle,snapshot,close};
