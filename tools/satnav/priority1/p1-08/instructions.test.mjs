@@ -27,6 +27,8 @@ check(route(s(0),s(0,0,'road',1.1)).reason,'invalid-segment');
 check(route(s(0),s(0,0,'unknown')).reason,'invalid-segment');
 check(route(s(0,0,'road',Number.MAX_SAFE_INTEGER),s(0)).reason,'distance-overflow');
 check(describeWalk().reason,'incomplete-route');
+for(const input of [null, false, 0, '', [], {}])
+  check(describeWalk(input),{status:'unavailable',reason:'incomplete-route',maneuvers:[]});
 check(describeWalk({segments:[s(0)],junctions:['junction']}).reason,'incomplete-route');
 const single=describeWalk({segments:[s(0,0,'footpath',123)],junctions:[]});
 check(single.maneuvers[0].instruction,'Follow the footpath');

@@ -4,7 +4,10 @@
 const unavailable = reason => ({status:'unavailable',reason,maneuvers:[]});
 const bearingOK = x => Number.isFinite(x) && x >= 0 && x < 360;
 const kindOK = x => x === 'road' || x === 'footpath';
-export function describeWalk({segments, junctions} = {}) {
+export function describeWalk(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input))
+    return unavailable('incomplete-route');
+  const {segments, junctions} = input;
   if (!Array.isArray(segments) || !segments.length || !Array.isArray(junctions) ||
       junctions.length !== segments.length - 1) return unavailable('incomplete-route');
   let totalMm = 0;
