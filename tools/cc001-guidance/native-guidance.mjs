@@ -13,7 +13,7 @@ const sameLine=(a,b)=>a?.type==="LineString"&&b?.type==="LineString"&&
 // Invoke inside A05's existing graph/solver scope while its lease is held.
 // Result retains compact route geometry and manoeuvres, never graph objects.
 export function compactGuidance(graph,result,start,end,maths,{maxEdges=2000}={}){
- if(result?.status!=="candidate"||!Array.isArray(result.edges)||!result.edges.length||result.edges.length>maxEdges)
+ if(graph?.issues?.length||result?.status!=="candidate"||!Number.isSafeInteger(result.distanceMm)||result.distanceMm<=0||!Array.isArray(result.edges)||!result.edges.length||result.edges.length>maxEdges)
    return fail(result?.reason??"route-edge-budget");
  const byId=new Map(graph.edges.map(e=>[e.id,e]));
  const coordinates=[];let at=start,last=null;
@@ -58,6 +58,8 @@ export function createWalkingProvider({resolve}={}){
    if(req.signal?.aborted)return {terminal:true,reason:"cancelled"};
    const r=await resolve(req);
    if(req.signal?.aborted)return {terminal:true,reason:"cancelled"};
+   if(r?.status==="unavailable"&&["incomplete-admission","pending","deferred","coverage-unavailable","resource-budget"].includes(r.reason))
+     return {terminal:false,reason:r.reason};
    if(r?.status!=="candidate"||r.coverage?.complete!==true||!validCompact(r)||
       typeof r.coverage.revision!=="string"||!r.coverage.revision||
       typeof r.source!=="string"||!r.source.includes("OpenStreetMap"))
@@ -87,7 +89,7 @@ export function createNativeWalkingGuidance({maths,provider,clock=Date.now,...re
  const wrapped=async req=>{
    const key=epoch,r=await provider(req);
    if(key!==epoch||req.signal?.aborted)return {terminal:true,reason:"superseded"};
-   if(r?.eligible===true){
+   if(r?.eligible===true&&req.mode==="walking"){
      if(!validCompact(r)||r.requestId!==req.requestId||r.revision!==req.revision||
         r.mode!==req.mode||r.objective!==req.objective)return {terminal:true,reason:"invalid-guidance"};
      route={...structuredClone(r),identity:JSON.stringify([key,req.revision,req.requestId])};
@@ -103,7 +105,7 @@ export function createNativeWalkingGuidance({maths,provider,clock=Date.now,...re
       !Number.isFinite(p.remainingM)||!Number.isSafeInteger(p.segmentIndex)||!fix||
       !Number.isFinite(fix.timestampMs)||fix.timestampMs>t||t-fix.timestampMs>8000||
       !Number.isFinite(fix.accuracyM)||fix.accuracyM<=0||fix.accuracyM>15){
-     pending=null;arrival.reset();return {...s,nextInstruction:null,distanceToTurnM:null,arrived:false};
+     pending=null;arrived=false;arrival.reset();return {...s,nextInstruction:null,distanceToTurnM:null,arrived:false};
    }
    const candidate=nextTurn(route,p.segmentIndex,p.remainingM,fix.accuracyM);
    if(!turn)turn=candidate;
