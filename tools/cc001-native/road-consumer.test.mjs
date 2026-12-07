@@ -16,7 +16,7 @@ function receipt(overrides={}) {
     attribution:"© OpenStreetMap contributors",licence:"ODbL-1.0",
     crs:"EPSG:27700",pitch_m:2048,origin:[0,0],tile_i:252,tile_j:88,
     bounds_projected:[252*2048,88*2048,253*2048,89*2048],source_sha256:"a".repeat(64),
-    counts:{nodes:2,ways:1,relations:0},status:"published-candidate",
+    counts:{nodes:2,ways:1,relations:0},status:"published-candidate",coverage:"complete",
     parquet:{file:"local-252-88.parquet",tile_i:252,tile_j:88,rows:3,bytes:3,sha256:sampleHash,source_sha256:"b".repeat(64),duckdb:"1.3.2",compression:"ZSTD"},...overrides};
 }
 const emptyReceipt = ()=>receipt({status:"verified-empty",counts:{nodes:0,ways:0,relations:0},parquet:null,coverage_evidence:"fixture-only complete coverage"});
@@ -208,6 +208,7 @@ function routeHarness(options={}) {
     routes++;assert.equal(actual,compiler);
     assert.equal(req.tiles.length,2);
     assert.equal(req.tiles[0].verified,true);
+    assert.ok(req.tiles.every(tile=>tile.coverage==="complete"));
     assert.deepEqual(req.tiles[1].source,{nodes:[],ways:[],relations:[]});
     assert.deepEqual(req.required,["k1","k2"]);
     if(options.failRoute)throw new Error("fixture route");
@@ -253,4 +254,29 @@ test("route failure, cleanup failure and stale result do not publish successful 
   const h=routeHarness({onDecode:()=>ac.abort()});
   assert.equal((await h.run(planFixture(),ac.signal)).status,"unavailable");
   assert.deepEqual(h.stats(),{decodes:1,routes:0,releases:1});
+});
+
+test("A03 partial or unknown receipt coverage overrides accidental caller coverage flag",async()=>{
+  for(const coverage of ["partial-source-candidate-not-complete",undefined]){
+    const p=planFixture();p.tiles[0].receipt.coverage=coverage;
+    const h=routeHarness();assert.equal((await h.run(p)).reason,"incomplete-coverage");
+    assert.deepEqual(h.stats(),{decodes:0,routes:0,releases:0});
+  }
+});
+test("A04 page-wide auxiliary reservation can be injected without another memory authority",async()=>{
+  let releases=0,reservations=0;
+  const memory={borrow(id,key,fn){fn(sampleBytes);return true;},
+    reserveAuxiliary(id,req){assert.equal(id,"walking");assert.equal(req.kind,"road-decode");assert.ok(req.bytes>3);reservations++;
+      return {release(){releases++;}};}};
+  const h=harness();
+  const decoded=await h.run({memory,reserve:undefined});
+  assert.equal(reservations,1);assert.equal(releases,0);
+  decoded.release();decoded.release();assert.equal(releases,1);
+});
+test("A04 page-wide auxiliary budget denial does not initiate borrow",async()=>{
+  let borrowed=false;
+  const memory={borrow(){borrowed=true;return false;},reserveAuxiliary(){return null;}};
+  const h=harness();
+  await assert.rejects(h.run({memory,reserve:undefined}),/reservation denied/);
+  assert.equal(borrowed,false);assert.deepEqual(h.events,[]);
 });

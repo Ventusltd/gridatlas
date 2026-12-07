@@ -90,14 +90,16 @@ export async function decodeBorrowedRoadTile({memory,consumer,key,receipt,runtim
   if(packed.kind!=="packed") throw new Error("empty coverage must be independently authenticated");
   if(!limits || !Number.isSafeInteger(limits.maxRows) || limits.maxRows < packed.rows ||
      !Number.isSafeInteger(limits.maxJsonChars) || limits.maxJsonChars <= 0) throw new Error("decode limits insufficient");
-  if(typeof reserve!=="function") throw new Error("shared temporary resource reservation required");
+  const reserveWorking = typeof reserve==="function" ? reserve : typeof memory?.reserveAuxiliary==="function" ?
+    ({consumer,estimatedBytes})=>memory.reserveAuxiliary(consumer,{bytes:estimatedBytes,kind:"road-decode"}) : null;
+  if(!reserveWorking) throw new Error("shared temporary resource reservation required");
   if(!memory || typeof memory.borrow!=="function" || typeof consumer!=="string" || !consumer || typeof key!=="string" || !key) throw new Error("invalid shared memory interface");
   if(!runtime?.promise) throw new Error("existing shared runtime unavailable");
   // An admission estimate, not a browser-process measurement. Reservation ownership
   // includes returned source until the consumer releases it. No private cache.
   const estimate = packed.bytes*3 + limits.maxJsonChars*2 + packed.rows*256 + 65536;
   if(!Number.isSafeInteger(estimate)) throw new Error("reservation overflow");
-  const lease = reserve({consumer,key,rawBytes:packed.bytes,estimatedBytes:estimate,classification:"estimated temporary and decoded working set"});
+  const lease = reserveWorking({consumer,key,rawBytes:packed.bytes,estimatedBytes:estimate,classification:"estimated temporary and decoded working set"});
   if(!lease || typeof lease.release!=="function") throw new Error("temporary reservation denied");
   let owned, database, connection, filename, registered=false, retained=false;
   const errors=[];
@@ -172,6 +174,9 @@ export async function withAdmittedRoadRoute({plan,decode,routeAdmitted,compiler,
     if(!tile || !["ready","empty"].includes(tile.state) || tile.coverageVerified!==true)
       return unavailable("incomplete-admission",{key,state:tile?.state??"missing"});
     if(tile.dataset!==plan.dataset||tile.revision!==plan.revision)return unavailable("mixed-revision",{key});
+    // A03 explicitly labels the current real sample partial. A caller boolean
+    // cannot upgrade a receipt that lacks separately verified complete scope.
+    if(tile.receipt?.coverage!=="complete")return unavailable("incomplete-coverage",{key,coverage:tile.receipt?.coverage??"unknown"});
   }
   const holds=[],tiles=[];
   let result;
@@ -184,13 +189,13 @@ export async function withAdmittedRoadRoute({plan,decode,routeAdmitted,compiler,
       if(receipt.dataset!==plan.dataset||receipt.revision!==plan.revision)throw new Error("receipt revision mismatch");
       if(tile.state==="empty") {
         if(receipt.kind!=="empty")throw new Error("empty state mismatch");
-        tiles.push({key,dataset:plan.dataset,revision:plan.revision,state:"empty",verified:true,source:{nodes:[],ways:[],relations:[]}});
+        tiles.push({key,dataset:plan.dataset,revision:plan.revision,state:"empty",verified:true,coverage:"complete",source:{nodes:[],ways:[],relations:[]}});
       } else {
         if(receipt.kind!=="packed")throw new Error("ready state mismatch");
         const decoded=await decode(tile,signal);
         if(!decoded||typeof decoded.release!=="function")throw new Error("missing decoded lease");
         holds.push(decoded);
-        tiles.push({key,dataset:plan.dataset,revision:plan.revision,state:"ready",verified:true,source:decoded.source});
+        tiles.push({key,dataset:plan.dataset,revision:plan.revision,state:"ready",verified:true,coverage:"complete",source:decoded.source});
       }
     }
     if(signal?.aborted)throw new DOMException("Aborted","AbortError");
