@@ -35,7 +35,7 @@ export function compactGuidance(graph,result,start,end,maths,{maxEdges=2000}={})
 function validCompact(r){
  const coords=r?.geometry?.coordinates;
  if(r?.geometry?.type!=="LineString"||!Array.isArray(coords)||coords.length<2||coords.length>2001||
-    !coords.every(point)||!Number.isSafeInteger(r.guidanceTotalMm)||r.guidanceTotalMm<=0||
+    !coords.every(point)||!Number.isSafeInteger(r.distanceMm)||r.distanceMm<=0||!Number.isSafeInteger(r.guidanceTotalMm)||r.guidanceTotalMm<=0||
     !Array.isArray(r.maneuvers))return false;
  let previous=0,mm=0;
  for(const m of r.maneuvers){
@@ -102,7 +102,7 @@ export function createNativeWalkingGuidance({maths,provider,clock=Date.now,...re
    const p=s.instruction, t=clock();
    if(s.mode!=="walking"||s.status!=="tracking"||p?.kind!=="route"||!route||
       p.graphRevision!==route.graphRevision||!sameLine(s.geometry,route.geometry)||
-      !Number.isFinite(p.remainingM)||!Number.isSafeInteger(p.segmentIndex)||!fix||
+      !Number.isFinite(p.remainingM)||p.remainingM<0||!Number.isSafeInteger(p.segmentIndex)||p.segmentIndex<0||p.segmentIndex>=route.geometry.coordinates.length-1||!fix||
       !Number.isFinite(fix.timestampMs)||fix.timestampMs>t||t-fix.timestampMs>8000||
       !Number.isFinite(fix.accuracyM)||fix.accuracyM<=0||fix.accuracyM>15){
      pending=null;arrived=false;arrival.reset();return {...s,nextInstruction:null,distanceToTurnM:null,arrived:false};
@@ -136,7 +136,7 @@ export function createNativeWalkingGuidance({maths,provider,clock=Date.now,...re
 
 const distance=m=>m<1000?Math.round(m)+" m":(m/1000).toFixed(2)+" km";
 export function formatWalkingInstruction(s){
- if(s?.arrived===true&&s.status==="tracking")return "Arrived — verify position and access";
+ if(s?.arrived===true&&s.status==="tracking"&&s.instruction?.kind==="route")return "Arrived — verify position and access";
  if(s?.status!=="tracking"||s.instruction?.kind!=="route"||!s.nextInstruction)return null;
  const parts=[s.nextInstruction];
  if(Number.isFinite(s.distanceToTurnM))parts.push("in "+distance(s.distanceToTurnM));
