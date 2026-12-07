@@ -1,0 +1,22 @@
+name: Browser memory foundation candidate
+on:
+  push:
+    branches: [engineering/browser-memory-foundation]
+    paths: ['memory/**', '.github/workflows/browser-memory-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Node runtime and memory-policy tests
+        run: |
+          node --version
+          node --test memory/gridatlas-browser-memory.test.mjs tools/vedic/regional-core.test.mjs tools/vedic/regional-stream.test.mjs
+      - name: Existing scope and state invariants
+        run: |
+          node tools/scope/loop.mjs lint
+          node tools/scope/loop.mjs state --stdout > /tmp/gridatlas-state.md
+          cmp STATE.md /tmp/gridatlas-state.md
