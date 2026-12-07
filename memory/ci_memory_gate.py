@@ -13,6 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SAMPLE_BYTES = 184433
 SAMPLE_SHA = "e244a3ffe616ea706bbf7b2247131712aafbf94c5b788c4ef96b65fc12ae6d89"
+SAMPLE_URL = "https://raw.githubusercontent.com/Ventusltd/roads-local/9b7ff47edac01754612df6c7ccabd054108cf926/published/cc001-a03/252-88/e244a3ffe616ea706bbf7b2247131712aafbf94c5b788c4ef96b65fc12ae6d89/local-252-88.parquet"
+SAMPLE_REVISION = "2026-12-07T22:41:09Z-ef374fb93c3a47023bbe377fe4e365fd9e1e549a6812ee3d57b02843407ad3a4"
 STATES = ("ready", "empty", "pending", "failed", "deferred", "missing")
 
 
@@ -40,9 +42,7 @@ def validate(trace):
         require(source["sha256"] == SAMPLE_SHA, "live source digest mismatch")
         require(trace["coverage"] == "partial-source-candidate-not-complete",
                 "partial coverage promoted")
-        require(isinstance(source["url"], str) and re.fullmatch(
-            r"https://raw\.githubusercontent\.com/Ventusltd/roads-local/[0-9a-f]{40}/[A-Za-z0-9_./-]+\.parquet",
-            source["url"]), "unverified delivery identity")
+        require(source["url"] == SAMPLE_URL, "unverified delivery identity")
     else:
         require(source["url"] is None and trace["coverage"] == "synthetic",
                 "fixture mislabelled")
@@ -92,8 +92,8 @@ def validate(trace):
                     identity = json.loads(key)
                     require(isinstance(identity, list) and len(identity) == 10 and
                             identity[0] == "vedic.tile.v1" and
-                            identity[1:8] == ["roads-local", "2026-12-07T22:41:09Z",
-                                              "EPSG:27700", "parquet", 2048, 0, 0] and
+                            identity[1:8] == ["roads-local", SAMPLE_REVISION,
+                                              "EPSG:27700", "complete-original-ways.v1", 2048, 0, 0] and
                             all(type(x) is int for x in identity[8:]), "noncanonical identity")
                     keys.append(key)
             require(len(keys) == len(set(keys)), "overlapping states")
@@ -152,7 +152,8 @@ def main():
         command = ["node", str(HERE / "ci-memory-trace.mjs")]
         if args.sample_url:
             command.append(args.sample_url)
-        result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=90)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+        require(result.returncode == 0, "trace producer failed: " + result.stderr[-4000:])
         trace = json.loads(result.stdout)
     receipt = validate(trace)
     if args.output:

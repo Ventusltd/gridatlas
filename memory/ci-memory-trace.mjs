@@ -9,11 +9,11 @@ const size=184433;
 const synthetic=Uint8Array.from({length:size},(_,i)=>i%251);
 const digest=b=>createHash("sha256").update(b).digest("hex");
 const sha=real?"e244a3ffe616ea706bbf7b2247131712aafbf94c5b788c4ef96b65fc12ae6d89":digest(synthetic);
-if(real && !/^https:\/\/raw\.githubusercontent\.com\/Ventusltd\/roads-local\/[0-9a-f]{40}\/[A-Za-z0-9_./-]+\.parquet$/.test(sampleUrl))
+if(real && sampleUrl!=="https://raw.githubusercontent.com/Ventusltd/roads-local/9b7ff47edac01754612df6c7ccabd054108cf926/published/cc001-a03/252-88/e244a3ffe616ea706bbf7b2247131712aafbf94c5b788c4ef96b65fc12ae6d89/local-252-88.parquet")
   throw Error("expected immutable A03 raw URL");
 const policy={radius:0,maxBytes:24*1024*1024,maxEntries:1,maxConcurrent:1};
 const auxiliaryMaxBytes=size;
-const base={dataset:"roads-local",revision:"2026-12-07T22:41:09Z",representation:"parquet",crs:"EPSG:27700"};
+const base={dataset:"roads-local",revision:"2026-12-07T22:41:09Z-ef374fb93c3a47023bbe377fe4e365fd9e1e549a6812ee3d57b02843407ad3a4",representation:"complete-original-ways.v1",crs:"EPSG:27700"};
 const a={...base,center:[252*2048+1024,88*2048+1024],catalogue:[{i:252,j:88,bytes:size,sha256:sha,url:sampleUrl??"https://example.invalid/a"}]};
 const b={...base,center:[253*2048+1024,88*2048+1024],catalogue:[{i:253,j:88,bytes:size,sha256:sha,url:"https://example.invalid/b"}]};
 const events=[];

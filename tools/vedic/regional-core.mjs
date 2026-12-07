@@ -91,5 +91,7 @@ export function createRegionalPool({maxBytes,maxConcurrent=2,maxEntries=64}={}){
  resident.set(x.key,{bytes,stamp:++clock});return {accepted:true,key:x.key};
  }
  function clear(){return setDesired([])}
- return {setDesired,admit,settle,clear,snapshot};
+ // Terminal metadata release is permitted only after all reservations settle.
+ function dispose(){if(active.size)throw Error("active reservations remain");desired.clear();resident.clear();return snapshot()}
+ return {setDesired,admit,settle,clear,dispose,snapshot};
 }

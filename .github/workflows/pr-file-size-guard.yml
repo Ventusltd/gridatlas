@@ -55,6 +55,7 @@ jobs:
           if test -f memory/ci_memory_gate.py; then
             python3 -m unittest discover -s memory -p test_ci_memory_gate.py -v
             python3 memory/ci_memory_gate.py --output "$RUNNER_TEMP/cc001-memory-trace.json"
+            python3 memory/ci_memory_gate.py --sample-url 'https://raw.githubusercontent.com/Ventusltd/roads-local/9b7ff47edac01754612df6c7ccabd054108cf926/published/cc001-a03/252-88/e244a3ffe616ea706bbf7b2247131712aafbf94c5b788c4ef96b65fc12ae6d89/local-252-88.parquet' --output "$RUNNER_TEMP/cc001-live-memory.json"
           fi
           node tools/scope/loop.mjs lint
           node tools/scope/loop.mjs state --stdout > /tmp/gridatlas-state.md
