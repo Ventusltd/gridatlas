@@ -167,6 +167,9 @@ group('state-parity', () => {
 });
 
 step('regional-interface-contract', ['node', '--test', 'tools/secondary/regional-interface.test.mjs']);
+// Isolated validation branch only. A06 owns the eventual combined gate.
+step('cc001-python-guidance-fixtures', ['python3','-m','unittest','discover','-s','tools/cc001-guidance','-p','test_*.py','-v']);
+step('cc001-python-guidance-syntax', ['python3','-m','py_compile','tools/cc001-guidance/native_browser.py']);
 
 // Candidate SatNav proof is part of the existing mandatory gate, not a
 // tenth active workflow. Once present it runs on every PR.
