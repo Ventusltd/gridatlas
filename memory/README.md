@@ -38,3 +38,9 @@ Required verification before integration: repeated pans and journeys, cross-tile
 The same policy is intended for roads, walking paths, high-density electricity networks, LiDAR/terrain, buildings and similar large geographical layers, subject to appropriate per-product resolution, data licensing, memory measurement and transport adapters.
 
 Production composition and immutable shells remain untouched.
+
+## A04 shared raw admission candidate
+
+Use one `createPageMemory()` per application page, injected into consumers. Each consumer calls `updateDemand(id, input, priority)`, `status(id)`, `borrow(id,key,fn)` and `removeDemand(id)`. Higher integer priority wins; ties use consumer ID. The inherited transport is shared, including its transfer reservations and bounded cache. Consumers requesting the same immutable identity share one payload. Conflicting digests or lengths for an admitted candidate identity are rejected. `status` distinguishes pending, failed, ready, deferred and missing; ready means hash-verified raw bytes only. Explicit `retry()` retries failed transfers. Call `close()` at terminal page disposal.
+
+This is a candidate raw-data coordinator, not an installed cartridge. Each consumer initially uses the existing local demand planner before global arbitration; this is not a globally optimal scheduler. Catalogue paging, authenticated empty-coverage receipts, viewport-specific demand, per-dataset projection/pitch, decoded/GPU/route memory accounting and browser measurements remain outstanding. Missing/deferred geography is currently expressed as tile coordinates for individual planning and immutable identity for aggregate deferral; consumers must not infer graph completeness from either. No real-road or mobile-browser result is implied by controlled tests.

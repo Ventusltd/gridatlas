@@ -84,3 +84,65 @@ export function createBrowserMemory({policy={},fetcher,subtle}={}){
     async close(){closed=true;signature=null;return session.close();}
   };
 }
+
+/** One coordinator for multiple layer consumers, sharing the inherited transport.
+ * Priorities are caller-supplied integers (higher first). A plan is admission,
+ * never proof of verified or decoded graph coverage. */
+export function createPageMemory({policy={},fetcher,subtle}={}){
+  const p={...DEFAULT_POLICY,...policy};
+  const session=createShardSession({...p,fetcher,subtle});
+  let demands=new Map(),admitted=new Map(),signature=null,closed=false;
+  const open=()=>{if(closed)throw Error("memory authority closed");};
+  function reconcile(next){
+    const ordered=[...next.entries()].sort((a,b)=>b[1].priority-a[1].priority ||
+      (a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    const candidates=new Map();
+    for(const [,d] of ordered)for(const entry of d.plan.desired){
+      const prior=candidates.get(entry.key);
+      if(prior&&(prior.sha256!==entry.sha256||prior.bytes!==entry.bytes))
+        throw Error("conflicting immutable partition identity");
+      if(!prior)candidates.set(entry.key,entry);
+    }
+    const chosen=new Map();let peak=0;
+    for(const [key,e] of candidates){
+      const cost=e.bytes*3+65536;
+      if(chosen.size>=p.maxEntries||peak+cost>p.maxBytes)continue;
+      chosen.set(key,e);peak+=cost;
+    }
+    const entries=[...chosen.values()];
+    const nextSignature=JSON.stringify(entries);
+    if(nextSignature!==signature){session.setDesired(entries);signature=nextSignature;}
+    demands=next;admitted=chosen;
+  }
+  function status(id){
+    open();const demand=demands.get(id);
+    if(!demand)throw Error("unknown consumer");
+    const failed=new Set(session.snapshot().failed.map(([key])=>JSON.parse(key)[0]));
+    const ready=[],pending=[],rejected=[],deferred=[...demand.plan.deferred];
+    for(const e of demand.plan.desired){
+      if(!admitted.has(e.key)){deferred.push(e.key);continue;}
+      if(failed.has(e.key)){rejected.push(e.key);continue;}
+      if(session.borrow(e.key,()=>{}))ready.push(e.key);else pending.push(e.key);
+    }
+    const missing=[...demand.plan.missing];
+    return {ready,pending,failed:rejected,deferred,missing,
+      complete:missing.length+deferred.length+pending.length+rejected.length===0};
+  }
+  return {
+    updateDemand(id,input,priority=0){
+      open();if(typeof id!=="string"||!id||!Number.isSafeInteger(priority))throw Error("consumer identity or priority");
+      const next=new Map(demands);
+      next.set(id,{priority,plan:planDemand({...input,policy:p})});
+      reconcile(next);return status(id);
+    },
+    removeDemand(id){open();const next=new Map(demands);next.delete(id);reconcile(next);},
+    status,
+    borrow(id,key,fn){open();if(!demands.get(id)?.plan.desired.some(e=>e.key===key)||!admitted.has(key))return false;
+      return session.borrow(key,fn);},
+    retry(){open();session.setDesired([...admitted.values()]);},
+    idle:session.idle,
+    snapshot(){return {...session.snapshot(),consumers:demands.size,admitted:admitted.size,
+      admissionEstimate:[...admitted.values()].reduce((n,e)=>n+e.bytes*3+65536,0)};},
+    async close(){closed=true;demands.clear();admitted.clear();return session.close();}
+  };
+}

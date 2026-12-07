@@ -53,3 +53,61 @@ test("verified session reuses identical demand and closes",async()=>{
   assert.equal(memory.snapshot().rawOwnedBytes,0);
   assert.throws(()=>memory.update(input),/closed/);
 });
+
+test("page authority shares one immutable download and enforces aggregate admission",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1,maxConcurrent:1},
+    subtle:webcrypto.subtle,fetcher:async()=>{calls++;return new Response(data);}});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("road-display",shared);
+  page.updateDemand("footpaths",shared,1);
+  await page.idle();
+  assert.equal(calls,1);
+  assert.equal(page.status("road-display").ready.length,1);
+  assert.equal(page.status("footpaths").complete,true);
+  const other={...base,center:[3072,1024],catalogue:[row({i:1,j:0})]};
+  page.updateDemand("active-route",other,10);
+  await page.idle();
+  assert.equal(page.status("active-route").complete,true);
+  assert.equal(page.status("road-display").deferred.length,1);
+  assert.equal(page.snapshot().admitted,1);
+  assert.equal(page.snapshot().resident,1);
+  assert.equal(calls,2);
+  page.removeDemand("active-route");
+  await page.idle();
+  assert.equal(page.status("footpaths").complete,true);
+  assert.equal(calls,3);
+  await page.close();
+  assert.equal(page.snapshot().rawOwnedBytes,0);
+});
+
+test("page authority rejects conflicting immutable identities without replacing existing demand",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  const page=createPageMemory({policy:{radius:0,maxEntries:2},
+    subtle:webcrypto.subtle,fetcher:async()=>new Response(data)});
+  const shared={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("one",shared);
+  assert.throws(()=>page.updateDemand("two",{...shared,catalogue:[{...shared.catalogue[0],sha256:"0".repeat(64)}]}),/conflicting/);
+  await page.idle();
+  assert.equal(page.snapshot().consumers,1);
+  assert.equal(page.status("one").complete,true);
+  await page.close();
+});
+
+test("page authority distinguishes failed transport from admission and retries explicitly",async()=>{
+  const {createPageMemory}=await import("./gridatlas-browser-memory.mjs");
+  let calls=0;
+  const page=createPageMemory({policy:{radius:0,maxEntries:1},
+    subtle:webcrypto.subtle,fetcher:async()=>++calls===1?new Response("bad"):new Response(data)});
+  const input={...base,catalogue:[row({i:0,j:0})]};
+  page.updateDemand("route",input);
+  await page.idle();
+  assert.equal(page.status("route").failed.length,1);
+  assert.equal(page.status("route").complete,false);
+  page.retry();
+  await page.idle();
+  assert.equal(page.status("route").complete,true);
+  assert.equal(calls,2);
+  await page.close();
+});
