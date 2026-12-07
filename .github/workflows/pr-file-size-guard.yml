@@ -211,10 +211,13 @@ jobs:
           actual=$(git rev-parse HEAD)
           echo "KUIPER-30 exact head: $actual"
           test "$actual" = "$EXPECTED_HEAD"
+      - name: KUIPER-30 motion policy and inherited recorder regression
+        if: startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t') && github.event.pull_request.head.ref != 'engineering/kuiper30-t01' && github.event.pull_request.head.ref != 'engineering/kuiper30-t02'
+        run: node --test tools/satnav/track/motion-policy.test.mjs tools/satnav/track/recorder.test.mjs
       - name: Verify numbered candidate and core contracts
         env:
           # WebKit 2370 includes the service-worker offline emulation fix from Playwright #42894.
-          PLAYWRIGHT_VERSION: ${{ (matrix.browser == 'webkit' && github.event.pull_request.head.ref == 'engineering/kuiper30-t02') && '1.64.0' || '1.63.0' }}
+          PLAYWRIGHT_VERSION: ${{ (matrix.browser == 'webkit' && startsWith(github.event.pull_request.head.ref, 'engineering/kuiper30-t')) && '1.64.0' || '1.63.0' }}
         run: |
           node tools/proofs/202612032137-orient17a.proof.mjs
           node tools/proofs/202612040045-orient17a.proof.mjs
