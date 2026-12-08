@@ -31,7 +31,7 @@ void async function(){
    @media(max-height:440px){#orient17a-direction{width:min(130px,32vw);top:max(56px,calc(env(safe-area-inset-top,0px) + 48px),calc(var(--gridatlas-menu-bar-clear,0px) + 4px));max-height:calc(100dvh - 68px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}#orient17a-dial{max-height:26dvh}}
   `;
   document.head.append(css);
-  const toggle=controls.querySelector('button'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('#orient17a-arrow'),rose=card.querySelector('#orient17a-rose'),label=card.querySelector('strong'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('small');
+  const toggle=controls.querySelector('#field-compass-toggle'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('#orient17a-arrow'),rose=card.querySelector('#orient17a-rose'),label=card.querySelector('strong'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('small');
   let state='stopped',epoch=0,handler=null,raw=null,frame=null,expanded=false;
   const filter=createHeadingFilter(),reference=createReference(),eventClock=createEventClock();let priorLabel=null;
   const resetHeading=()=>{filter.reset();reference.reset();priorLabel=null;raw=null;};
@@ -49,7 +49,7 @@ void async function(){
    if(state==='active'&&raw&&raw.frame===screenAngle()&&now-raw.timestampMs<=3000&&!document.hidden){
     trueHeading=reference.resolve(raw,fix,now);
    }
-   if(raw&&(now-raw.timestampMs>3000||!fix||!Number.isFinite(metrics.distanceM)))resetHeading();
+   if(raw&&(now-raw.timestampMs>3000||!fix||(active&&!Number.isFinite(metrics.distanceM))))resetHeading();
    const guide=relativeGuidance(metrics,trueHeading,now);
    const hasHeading=Number.isFinite(trueHeading?.degrees)&&trueHeading.accuracyDeg<=25;
    rose.toggleAttribute('hidden',!hasHeading);
