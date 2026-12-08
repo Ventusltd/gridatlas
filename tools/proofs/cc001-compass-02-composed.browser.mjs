@@ -26,15 +26,16 @@ async function scenario(browser,version,width,height,baseline=false){
   await page.evaluate(()=>{window.__cc001Map=document.querySelector('#satnav-compact').satnavSurvey.getMap();window.__cc001Map.jumpTo({center:[-.4,51.55],zoom:16,bearing:0,pitch:0});});
   const toggle=page.locator('#satnav-toggle'),panel=page.locator('#satnav-compact');
   if(!(await panel.isVisible()))await toggle.click();
+  await page.clock.setFixedTime(new Date(epoch));
   await page.locator('#satnav-location').click();
   await page.evaluate(p=>ccFix(p),at);
   await page.locator('#satnav-to').click();
   const point=await page.waitForFunction(()=>{const m=window.__cc001Map,c=m.getCanvas(),r=c.getBoundingClientRect();if(m.isMoving())return null;for(const x of [.8,.7,.6,.9])for(const y of [.48,.6,.7,.35]){const px=r.left+x*r.width,py=r.top+y*r.height;if(document.elementFromPoint(px,py)===c)return {x:px,y:py};}return null;},{},{timeout:20000});
-  const pos=await point.jsonValue();await page.mouse.click(pos.x,pos.y);
+  const pos=await point.jsonValue();if(width<900)await page.touchscreen.tap(pos.x,pos.y);else await page.mouse.click(pos.x,pos.y);
   await page.waitForFunction(()=>!!document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()[1]);
   await page.locator('#satnav-walk-mode').selectOption('direct');
   await page.locator('#satnav-walk-start').click();
-  await page.clock.setFixedTime(new Date(epoch));
+  await page.clock.setFixedTime(new Date(epoch+500));
   // Construct identical geometry relative to the actual map-selected destination.
   const target=await page.evaluate(()=>document.querySelector('#satnav-compact').satnavSurvey.getEndpoints()[1]);
   const fix=[target[0],target[1]-.00052];
