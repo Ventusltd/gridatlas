@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612062355",
- "previous_generation": "202612061623",
+ "generation": "202612082107",
+ "previous_generation": "202612062355",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -815,13 +815,13 @@
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-waypoint-map",
-   "path": "./modules/202612040126-orient17a-compass.js",
-   "sha256": "9155bd84ea52529e861e399c83d353932905608d87921c02b8a75f29da3a059f",
-   "preview_only": true,
-   "bytes": 7229,
-   "generation": "202612040126",
-   "version": "v9.215",
-   "source": "Ignore absent orientation samples; preserve fail-closed nonempty sample handling",
+   "path": "./modules/202612082107-circular-steering.js",
+   "sha256": "6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27",
+   "preview_only": false,
+   "bytes": 10797,
+   "generation": "202612082107",
+   "version": "v9.216.1",
+   "source": "Existing ORIENT compass: compact Route/Compass selector; true-heading rose and relative arrow; original sensor guards retained.",
    "immutable_shell_modified": false
   },
   {
@@ -994,15 +994,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612062355-composition.json",
+ "composition_manifest": "./manifests/202612082107-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216",
- "composition_id": "202612062355-gridatlas-v9.216-base-path-drone-view",
+ "composition_version": "v9.216.1",
+ "composition_id": "202612082107-gridatlas-v9.216.1-circular-steering",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -1017,9 +1017,9 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "V9.216 plus base-path, Drone View hand-off and sheet-above-dock, promoted unchanged from development preview 202612062335: the V9.216 composition (202612040127) byte for byte, base-path after streaming-parquet-bridge as in 202612061623, the Drone View hand-off (202612061920) and sheet-above-dock (202612062335) last. Owner delegation (addendum 46); the coordinator merges. No owner acceptance recorded.",
- "superseded_generation": "202612061623",
- "candidate_predecessor": "202612061623",
+ "composition_note": "Owner-authorised V9.216.1 circular SatNav steering: one compass cartridge changed; immutable shell, native map/GPS, routing controller and all other cartridges unchanged. Exact candidate b1d86c768d3948176497e76b50b692157bcc8c2b passed Chromium and WebKit fixture matrix (run 48163816701). Physical sensor and national road routing acceptance remain unverified.",
+ "superseded_generation": "202612062355",
+ "candidate_predecessor": "202612062355",
  "loader": "v2",
  "runtime_dependency_pins": [
   {
@@ -1313,5 +1313,5 @@
  },
  "planning_generation": "202612021205",
  "walking_generation": "202612040110",
- "promoted_from_preview": "./v/202612062335/current.json"
+ "promoted_from_preview": "./v/202612082107/current.json"
 }

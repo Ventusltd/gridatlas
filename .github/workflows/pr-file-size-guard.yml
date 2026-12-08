@@ -26,6 +26,27 @@ concurrency:
 
 jobs:
 
+  cc001-circular-steering:
+    if: github.event.pull_request.head.ref == 'engineering/cc001-circular-steering-selector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tools/satnav/orientation/*.test.mjs
+      - run: CC001_BROWSER=${{ matrix.browser }} node tools/proofs/cc001-circular-steering.browser.mjs
+
   g203-dock-browser:
     if: github.event.pull_request.head.ref == 'g203-01-compact-dock' || startsWith(github.event.pull_request.head.ref, 'integration/g203-')
     runs-on: ubuntu-24.04

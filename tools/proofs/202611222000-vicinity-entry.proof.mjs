@@ -16,7 +16,7 @@ const approved195=['202611222130','202611222325','202611222343','202611280016','
    integrated with in the V9.216 preview 202612040127, both pinned exactly to that preview, and that owner still
    provides the vicinity entry the button opens. */
 const v216=JSON.parse(fs.readFileSync(path.join(root,'atlas/v/202612040127/current.json'),'utf8'));
-const approved216=live.generation==='202612062355'&&['pipeline-vicinity-button','uk-offtakers-overlay'].every(id=>{
+const approved216=['202612062355','202612082107'].includes(live.generation)&&['pipeline-vicinity-button','uk-offtakers-overlay'].every(id=>{
  const active=live.cartridges.find(x=>x.id===id),approved=v216.cartridges.find(x=>x.id===id);
  return active&&approved&&active.sha256===approved.sha256;
 })&&live.cartridges.find(x=>x.id==='pipeline-vicinity-button').sha256===candidate.cartridges.find(x=>x.id==='pipeline-vicinity-button').sha256
