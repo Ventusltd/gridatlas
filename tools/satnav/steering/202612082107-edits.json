@@ -1,0 +1,153 @@
+[
+ {
+  "at": 0,
+  "remove": [
+   "/* ORIENT-17A: compact view of the existing survey GPS and manual controller."
+  ],
+  "insert": [
+   "/* CC001 circular steering: presentation-only successor to ORIENT-17A."
+  ]
+ },
+ {
+  "at": 14,
+  "remove": [
+   "  controls.innerHTML='<button id=\"field-compass-toggle\" type=\"button\" aria-pressed=\"false\">Compass</button><div id=\"field-compass-reading\" role=\"status\"></div>';",
+   "  panel.querySelector('#satnav-field-tools').prepend(controls);"
+  ],
+  "insert": [
+   "  controls.innerHTML='<div class=\"cc001-nav-selector\" role=\"group\" aria-label=\"SatNav tools\"><button id=\"cc001-route-select\" type=\"button\">Route</button><button id=\"field-compass-toggle\" type=\"button\" aria-pressed=\"false\" aria-expanded=\"false\" aria-controls=\"orient17a-direction\">Compass</button></div><div id=\"field-compass-reading\" role=\"status\"></div>';",
+   "  panel.prepend(controls);"
+  ]
+ },
+ {
+  "at": 17,
+  "remove": [
+   "  card.innerHTML='<svg id=\"orient17a-arrow\" aria-hidden=\"true\" viewBox=\"0 0 48 48\" hidden><path fill=\"currentColor\" d=\"M24 3 43 43 24 33 5 43Z\"/></svg><div><strong id=\"orient17a-label\">Direction uncertain</strong><div id=\"orient17a-distance\"></div><small id=\"orient17a-reason\"></small></div>';",
+   "  const css=document.createElement('style');css.textContent='#orient17a-direction{position:fixed;z-index:10028;right:max(8px,env(safe-area-inset-right,0px));top:max(72px,calc(env(safe-area-inset-top,0px) + 60px));max-width:min(180px,calc(100vw - 16px));padding:8px;border:1px solid #367078;border-radius:6px;background:#081820;color:#e4f7f7;display:flex;align-items:center;gap:6px;font:13px/1.3 system-ui;pointer-events:none}#orient17a-direction[hidden],#orient17a-arrow[hidden]{display:none!important}#orient17a-arrow{width:46px;height:46px;flex-shrink:0}#orient17a-reason{display:block;color:#b6d4d6}body:has(#gridatlas-menu-bar .gm-open) #orient17a-direction{visibility:hidden}';"
+  ],
+  "insert": [
+   "  const marks=Array.from({length:36},(_,i)=>'<line x1=\"60\" y1=\"6\" x2=\"60\" y2=\"'+(i%3===0?12:9)+'\" transform=\"rotate('+(i*10)+' 60 60)\"/>').join('');",
+   "  card.innerHTML='<div class=\"cc001-compass-head\"><strong>Compass</strong><button id=\"cc001-compass-close\" type=\"button\" aria-label=\"Close compass\">×</button></div><svg id=\"orient17a-dial\" viewBox=\"0 0 120 120\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"60\" r=\"57\" fill=\"#081820\" stroke=\"#367078\"/><g id=\"orient17a-rose\" hidden stroke=\"#b6d4d6\">'+marks+'<g stroke=\"none\" fill=\"#e4f7f7\" font-size=\"10\" font-weight=\"bold\" text-anchor=\"middle\"><text x=\"60\" y=\"24\" fill=\"#ff8787\">N</text><text x=\"99\" y=\"64\">E</text><text x=\"60\" y=\"102\">S</text><text x=\"21\" y=\"64\">W</text></g></g><path d=\"M56 1H64L60 9Z\" fill=\"#e4f7f7\"/><g id=\"orient17a-arrow\" hidden><path fill=\"#43df95\" d=\"M60 27 74 64 65 59 65 88 55 88 55 59 46 64Z\"/></g><circle cx=\"60\" cy=\"60\" r=\"2\" fill=\"#e4f7f7\"/></svg><strong id=\"orient17a-label\" role=\"status\">Direction uncertain</strong><div id=\"orient17a-distance\"></div><small id=\"orient17a-reason\"></small>';",
+   "  const css=document.createElement('style');css.id='cc001-circular-steering-style';css.textContent=`",
+   "   #field-compass .cc001-nav-selector{display:grid;grid-template-columns:1fr 1fr;gap:4px}",
+   "   #field-compass-reading{font-size:11px;overflow-wrap:anywhere}",
+   "   #orient17a-direction{position:fixed;z-index:10032;right:max(8px,env(safe-area-inset-right,0px));top:max(72px,calc(env(safe-area-inset-top,0px) + 60px),calc(var(--gridatlas-menu-bar-clear,0px) + 4px));width:min(152px,40vw);max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto;padding:6px;border:1px solid #367078;border-radius:9px;background:#081820ed;color:#e4f7f7;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:12px/1.25 system-ui;pointer-events:none}",
+   "   #orient17a-direction[hidden],#orient17a-rose[hidden],#orient17a-arrow[hidden]{display:none!important}",
+   "   #orient17a-dial{width:100%;height:auto;max-width:120px;max-height:34dvh;flex-shrink:0}",
+   "   .cc001-compass-head{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left}",
+   "   #cc001-compass-close{pointer-events:auto;min-width:44px;min-height:44px;padding:0;background:#081820;color:#e4f7f7;border:1px solid #367078;border-radius:6px;font:22px system-ui;cursor:pointer;touch-action:manipulation}",
+   "   #cc001-compass-close:focus-visible{outline:2px solid white}",
+   "   #orient17a-reason{display:block;color:#b6d4d6;font-size:10px;overflow-wrap:anywhere}",
+   "   body:has(#gridatlas-menu-bar .gm-open) #orient17a-direction{visibility:hidden}",
+   "   @media(max-height:440px){#orient17a-direction{width:min(130px,32vw);top:max(56px,calc(env(safe-area-inset-top,0px) + 48px),calc(var(--gridatlas-menu-bar-clear,0px) + 4px));max-height:calc(100dvh - 68px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}#orient17a-dial{max-height:26dvh}}",
+   "  `;"
+  ]
+ },
+ {
+  "at": 20,
+  "remove": [
+   "  const toggle=controls.querySelector('button'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('svg'),label=card.querySelector('strong'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('small');",
+   "  let state='stopped',epoch=0,handler=null,raw=null,frame=null;"
+  ],
+  "insert": [
+   "  const toggle=controls.querySelector('#field-compass-toggle'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('#orient17a-arrow'),rose=card.querySelector('#orient17a-rose'),label=card.querySelector('strong'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('small');",
+   "  let state='stopped',epoch=0,handler=null,raw=null,frame=null,expanded=false;"
+  ]
+ },
+ {
+  "at": 29,
+  "remove": [
+   "   card.hidden=!active;",
+   "   const target=panel.satnavOrientationTarget;"
+  ],
+  "insert": [
+   "   card.hidden=!expanded||document.hidden;",
+   "   toggle.setAttribute('aria-expanded',String(expanded));",
+   "   const target=active?panel.satnavOrientationTarget:null;"
+  ]
+ },
+ {
+  "at": 37,
+  "remove": [
+   "   if(raw&&(now-raw.timestampMs>3000||!fix||!Number.isFinite(metrics.distanceM)))resetHeading();"
+  ],
+  "insert": [
+   "   if(raw&&(now-raw.timestampMs>3000||!fix||(active&&!Number.isFinite(metrics.distanceM))))resetHeading();"
+  ]
+ },
+ {
+  "at": 39,
+  "remove": [
+   "   arrow.hidden=!Number.isFinite(guide.relativeDeg)||card.hidden;",
+   "   arrow.style.transform=arrow.hidden?'none':'rotate('+guide.relativeDeg+'deg)';",
+   "   priorLabel=stableLabel(guide,priorLabel);label.textContent=priorLabel;"
+  ],
+  "insert": [
+   "   const hasHeading=Number.isFinite(trueHeading?.degrees)&&trueHeading.accuracyDeg<=25;",
+   "   rose.toggleAttribute('hidden',!hasHeading);",
+   "   if(hasHeading)rose.setAttribute('transform','rotate('+(-trueHeading.degrees)+' 60 60)');else rose.removeAttribute('transform');",
+   "   const showArrow=active&&!card.hidden&&Number.isFinite(guide.relativeDeg);",
+   "   arrow.toggleAttribute('hidden',!showArrow);",
+   "   if(showArrow)arrow.setAttribute('transform','rotate('+guide.relativeDeg+' 60 60)');else arrow.removeAttribute('transform');",
+   "   priorLabel=stableLabel(guide,priorLabel);label.textContent=!active?'Select direct guidance':priorLabel;"
+  ]
+ },
+ {
+  "at": 43,
+  "remove": [
+   "   reason.textContent=guide.reason||(trueHeading?.source?.altitudeAssumed?'Altitude assumed · compass not independently cross-checked':'Compass not independently cross-checked');"
+  ],
+  "insert": [
+   "   reason.textContent=!active?(state==='denied'?'Compass permission denied':state==='unsupported'||state==='unavailable'?'Compass unavailable':'Start manual orientation in SatNav'):(state==='denied'?'Compass permission denied':state==='unsupported'||state==='unavailable'?'Compass unavailable':guide.reason)||(trueHeading?.source?.altitudeAssumed?'Altitude assumed · compass not independently cross-checked':'Compass not independently cross-checked');"
+  ]
+ },
+ {
+  "at": 48,
+  "remove": [],
+  "insert": [
+   "  function closeCompass(){expanded=false;stop();toggle.focus({preventScroll:true});}",
+   "  card.querySelector('#cc001-compass-close').onclick=()=>{closeCompass();document.getElementById('satnav-toggle')?.focus({preventScroll:true});};",
+   "  controls.querySelector('#cc001-route-select').onclick=()=>{expanded=false;stop();panel.querySelector('#satnav-from')?.focus({preventScroll:true});};"
+  ]
+ },
+ {
+  "at": 49,
+  "remove": [
+   "   if(state==='active'||state==='pending'){stop();return;}"
+  ],
+  "insert": [
+   "   if(expanded){closeCompass();return;}",
+   "   expanded=true;",
+   "   const satnav=document.getElementById('satnav-toggle');",
+   "   if(satnav?.getAttribute('aria-expanded')==='true')satnav.click();",
+   "   render();"
+  ]
+ },
+ {
+  "at": 52,
+  "remove": [
+   "   state='pending';reading.textContent='Compass permission pending';const own=++epoch;"
+  ],
+  "insert": [
+   "   state='pending';reading.textContent='Compass permission pending';const own=++epoch;render();"
+  ]
+ },
+ {
+  "at": 78,
+  "remove": [
+   "  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('suspended');else render();});"
+  ],
+  "insert": [
+   "  document.addEventListener('visibilitychange',()=>{if(document.hidden){expanded=false;stop('suspended');}else render();});"
+  ]
+ },
+ {
+  "at": 80,
+  "remove": [
+   "  let timer=setInterval(render,250);window.addEventListener('pagehide',()=>{clearInterval(timer);stop('suspended');});"
+  ],
+  "insert": [
+   "  let timer=setInterval(render,250);window.addEventListener('pagehide',()=>{expanded=false;clearInterval(timer);stop('suspended');});"
+  ]
+ }
+]

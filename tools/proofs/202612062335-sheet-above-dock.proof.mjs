@@ -106,6 +106,25 @@ const promoted = live.generation === G;
 if (promoted) {
   assert.equal(read('atlas/current.json').toString(), deriveCurrent(read('atlas/manifests/' + G + '-composition.json').toString()), 'live pointer written from the manifest');
   assert.ok(read('STATE.md').toString().includes('`' + G + ' · '), 'STATE.md names the live generation');
+} else if (live.generation === '202612082107') {
+  // Owner-authorised successor: preserve the exact historical proof, then prove
+  // the one allowed replacement and every carried cartridge against its predecessor.
+  const predecessor = json('atlas/manifests/202612062355-composition.json');
+  assert.equal(live.previous_generation, '202612062355');
+  assert.equal(predecessor.promoted_from_preview, './v/' + G + '/current.json');
+  assert.deepEqual(predecessor.cartridge_order, pin.cartridge_order);
+  for (const c of pin.cartridges) {
+    const p = predecessor.cartridges.find(x => x.id === c.id);
+    assert.equal(p.sha256, c.sha256, c.id);
+    assert.equal(resolve('atlas', p.path), resolve(base, c.path), c.id);
+    if (c.id !== 'satnav-field-compass') assert.deepEqual(live.cartridges.find(x => x.id === c.id), p, c.id);
+  }
+  assert.deepEqual(live.cartridge_order, predecessor.cartridge_order);
+  const successor = live.cartridges.find(c => c.id === 'satnav-field-compass');
+  assert.equal(successor.generation, '202612082107');
+  assert.equal(hash(read(resolve('atlas', successor.path))), successor.sha256);
+  assert.equal(successor.sha256, '6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27');
+  assert.equal(read('atlas/current.json').toString(), deriveCurrent(read('atlas/manifests/202612082107-composition.json').toString()));
 } else if (live.generation !== PRED) {
   // Promoted as its own generation (as #172 did): the live pointer composes exactly these files.
   assert.equal(live.promoted_from_preview, './v/' + G + '/current.json', 'live is ' + live.generation + ', promoted from this preview');
