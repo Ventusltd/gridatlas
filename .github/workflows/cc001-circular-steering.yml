@@ -1,0 +1,23 @@
+name: CC001 circular steering candidate
+on:
+  push:
+    branches: [engineering/cc001-circular-steering-selector]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tools/satnav/orientation/*.test.mjs
+      - run: CC001_BROWSER=${{ matrix.browser }} node tools/proofs/cc001-circular-steering.browser.mjs
