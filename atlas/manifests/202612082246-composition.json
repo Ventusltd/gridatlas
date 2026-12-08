@@ -816,12 +816,12 @@
    "slot": "after-cartridge",
    "after": "satnav-waypoint-map",
    "path": "./modules/202612082246-classic-compass.js",
-   "sha256": "c41c7f9fc38d2cad7cf78c6f340346ed2c795ec60a63427658c8cf914a5262b2",
-   "preview_only": true,
-   "bytes": 14933,
+   "sha256": "dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4",
+   "preview_only": false,
+   "bytes": 14945,
    "generation": "202612082246",
    "version": "v9.216.2",
-   "source": "CC001-COMPASS-02 derivative of 202612082107 circular steering; exact source edits and composed comparison pending CI.",
+   "source": "CC001-COMPASS-02 classic floating compass, explicit direction and status bindings, measured address clearance and native panel API. Prior ORIENT sensor and navigation mathematics preserved.",
    "immutable_shell_modified": false
   },
   {
@@ -1017,7 +1017,7 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "CC001-COMPASS-02 engineering candidate; classic white floating instrument, explicit direction label and native panel API. No production promotion or physical-device acceptance.",
+ "composition_note": "Owner-authorised V9.216.2 classic floating compass promotion candidate. Source rebuilt from V9.216.1, corrected explicit direction and reason selectors; all other cartridges and runtime pins unchanged. Full composed comparative browser and release gates required before merging; physical phone acceptance separate.",
  "superseded_generation": "202612082107",
  "candidate_predecessor": "202612082107",
  "loader": "v2",
@@ -1315,13 +1315,13 @@
  "walking_generation": "202612040110",
  "parent_generation": "202612082107",
  "version": "v9.216.2",
- "note": "CC001-COMPASS-02 engineering candidate; classic white floating instrument, explicit direction label and native panel API. No production promotion or physical-device acceptance.",
+ "note": "Owner-authorised V9.216.2 classic floating compass promotion candidate. Source rebuilt from V9.216.1, corrected explicit direction and reason selectors; all other cartridges and runtime pins unchanged. Full composed comparative browser and release gates required before merging; physical phone acceptance separate.",
  "acceptance": {
   "full_application_copies_created": 0,
-  "status": "CI_PENDING",
+  "status": "pending_owner_acceptance",
   "physical_iphone_safari": "UNVERIFIED",
   "physical_android": "UNVERIFIED",
-  "headless_component_run": "PENDING"
+  "headless_component_run": "REQUIRED_BEFORE_MERGE"
  },
  "candidate_status": "CI_PENDING",
  "cut_at_utc": "2026-12-08T22:46:00Z"

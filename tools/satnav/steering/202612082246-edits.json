@@ -38,5 +38,9 @@
  {
   "old": "  window.screen.orientation?.addEventListener('change',invalidate);",
   "replacement": "  window.addEventListener('resize',render);\n  window.visualViewport?.addEventListener('resize',render);\n  window.screen.orientation?.addEventListener('change',invalidate);"
+ },
+ {
+  "old": "reason=card.querySelector('small')",
+  "replacement": "reason=card.querySelector('#orient17a-reason')"
  }
 ]

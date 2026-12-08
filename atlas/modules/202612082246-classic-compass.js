@@ -36,7 +36,7 @@ void async function(){
    'body:has(#gridatlas-menu-bar .gm-open) #orient17a-direction{visibility:hidden}'+
    'html #satnav-compact{--g203-panel-top:max(8px,env(safe-area-inset-top,0px),var(--gridatlas-menu-bar-clear,8px),var(--satnav-measured-menu-bottom,8px),var(--cc001-address-bottom,8px))}';
   document.head.append(css);
-  const toggle=controls.querySelector('#field-compass-toggle'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('#orient17a-arrow'),rose=card.querySelector('#orient17a-rose'),label=card.querySelector('#orient17a-label'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('small');
+  const toggle=controls.querySelector('#field-compass-toggle'),reading=controls.querySelector('#field-compass-reading'),arrow=card.querySelector('#orient17a-arrow'),rose=card.querySelector('#orient17a-rose'),label=card.querySelector('#orient17a-label'),distance=card.querySelector('#orient17a-distance'),reason=card.querySelector('#orient17a-reason');
   let state='stopped',epoch=0,handler=null,raw=null,frame=null,expanded=false;
   const filter=createHeadingFilter(),reference=createReference(),eventClock=createEventClock();let priorLabel=null;
   const resetHeading=()=>{filter.reset();reference.reset();priorLabel=null;raw=null;};
