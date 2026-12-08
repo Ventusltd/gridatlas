@@ -21,12 +21,13 @@ async function scenario(browser,version,width,height,baseline=false){
  await context.addInitScript(()=>{let id=0;const watches=new Map();window.__cc001Watches={starts:[],stops:[]};Object.defineProperty(navigator,'geolocation',{configurable:true,value:{watchPosition(success){watches.set(++id,success);window.__cc001Watches.starts.push(id);return id;},clearWatch(i){watches.delete(i);window.__cc001Watches.stops.push(i);}}});window.DeviceOrientationEvent=class{static async requestPermission(){return 'granted';}};window.ccFix=(p,accuracy=4,age=0)=>{for(const f of watches.values())f({coords:{longitude:p[0],latitude:p[1],accuracy},timestamp:Date.now()-age});};window.ccHeading=(heading,accuracy=3)=>{const e=new Event('deviceorientation');for(const [k,v] of Object.entries({beta:0,gamma:0,webkitCompassHeading:heading,webkitCompassAccuracy:accuracy,timeStamp:Date.now()}))Object.defineProperty(e,k,{value:v});window.dispatchEvent(e);};});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
  try{
+  // Install before module imports: createEventClock captures Date.now at construction.
+  await page.clock.setFixedTime(new Date(epoch));
   await page.goto('http://127.0.0.1:'+port+'/atlas/v/'+version+'/',{waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(()=>{const p=document.querySelector('#satnav-compact');return p?.satnavSurvey?.getMap()?.getLayer('l-sat')&&document.querySelector('#satnav-walk-start')&&document.querySelector('#field-compass-toggle');},{},{timeout:120000});
   await page.evaluate(()=>{window.__cc001Map=document.querySelector('#satnav-compact').satnavSurvey.getMap();window.__cc001Map.jumpTo({center:[-.4,51.55],zoom:16,bearing:0,pitch:0});});
   const toggle=page.locator('#satnav-toggle'),panel=page.locator('#satnav-compact');
   if(!(await panel.isVisible()))await toggle.click();
-  await page.clock.setFixedTime(new Date(epoch));
   await page.locator('#satnav-location').click();
   await page.evaluate(p=>ccFix(p),at);
   await page.locator('#satnav-to').click();
@@ -53,6 +54,7 @@ async function scenario(browser,version,width,height,baseline=false){
    const s=await page.evaluate(snapshot);checkActive(s);values.push({heading,...s});
   }
   console.log(JSON.stringify({engine,version,width,height,phase:'direction-matrix',values:values.map(({heading,label,distance,angle,reason})=>({heading,label,distance,angle,reason}))}));
+  if(version===versions.reference)assert.ok(values.some(valid),'reference must produce valid guidance before candidate comparison');
   if(version===versions.candidate){const m=await measure(page);console.log(JSON.stringify({phase:'layout',engine,width,height,m}));clearance(m,'orient17a-direction');clearance(m,'cc001-compass-close');await hit(page,'search-input');await hit(page,'search-btn');await hit(page,'cc001-compass-close');assert.ok(values.some(valid));}
   await page.clock.setFixedTime(new Date(epoch+22000));await page.evaluate(p=>{ccFix(p);ccHeading(45,99);},fix);await sleep(300);assert.equal((await page.evaluate(snapshot)).angle,null);
   if(version===versions.candidate){await page.locator('#cc001-compass-close').click();assert.equal(await page.locator('#orient17a-direction').isVisible(),false);checkActive(await page.evaluate(snapshot));await toggle.click();await page.locator('#field-compass-toggle').click();checkActive(await page.evaluate(snapshot));await toggle.click();}
