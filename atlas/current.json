@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612082107",
- "previous_generation": "202612062355",
+ "generation": "202612091105",
+ "previous_generation": "202612082107",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -815,13 +815,13 @@
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-waypoint-map",
-   "path": "./modules/202612082107-circular-steering.js",
-   "sha256": "6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27",
+   "path": "./modules/202612091105-quiet-dark-compass.js",
+   "sha256": "91feb4f570ed1194d0428d9f42a2076c064cb7011a2d362b6add09daa7031ec5",
    "preview_only": false,
-   "bytes": 10797,
-   "generation": "202612082107",
-   "version": "v9.216.1",
-   "source": "Existing ORIENT compass: compact Route/Compass selector; true-heading rose and relative arrow; original sensor guards retained.",
+   "bytes": 10277,
+   "generation": "202612091105",
+   "version": "v9.216.4",
+   "source": "Dark circular compass with translucent panel and dial, quiet uncertain state, explicit direction-label binding. Sensor logic unchanged.",
    "immutable_shell_modified": false
   },
   {
@@ -994,15 +994,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612082107-composition.json",
+ "composition_manifest": "./manifests/202612091105-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216.1",
- "composition_id": "202612082107-gridatlas-v9.216.1-circular-steering",
+ "composition_version": "v9.216.4",
+ "composition_id": "202612091105-gridatlas-v9.216.4-quiet-dark-compass",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -1017,9 +1017,9 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Owner-authorised V9.216.1 circular SatNav steering: one compass cartridge changed; immutable shell, native map/GPS, routing controller and all other cartridges unchanged. Exact candidate b1d86c768d3948176497e76b50b692157bcc8c2b passed Chromium and WebKit fixture matrix (run 48163816701). Physical sensor and national road routing acceptance remain unverified.",
- "superseded_generation": "202612062355",
- "candidate_predecessor": "202612062355",
+ "composition_note": "Dark circular compass presentation only: translucent panel and dial, silent invalid heading, GPS distance preserved. No sensor or routing change.",
+ "superseded_generation": "202612082107",
+ "candidate_predecessor": "202612082107",
  "loader": "v2",
  "runtime_dependency_pins": [
   {
