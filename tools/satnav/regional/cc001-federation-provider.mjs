@@ -29,7 +29,8 @@ function storedEntry(entry, url, maxBytes) {
 
 function exactManifestUrl(value) {
   const url = new URL(value);
-  need(url.href === value && /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[a-f0-9]{40}\/[\w.=/\-]+\/manifest\.json$/.test(value),
+  const unescapedEquals = value.replace(/%3d/gi, '=');
+  need(url.href === value && /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[a-f0-9]{40}\/[\w.=/\-]+\/manifest\.json$/.test(unescapedEquals),
     'manifest URL must pin a Git commit');
   return url;
 }
@@ -42,7 +43,7 @@ function parseManifest(manifest, url) {
   need(manifest?.schema === 'cc001.roads.federation.v1' && /^[a-f0-9]{12}$/.test(manifest.generation)
     && manifest.cell_size_m === PITCH && Array.isArray(manifest.origin_m) && manifest.origin_m.length === 2
     && manifest.origin_m.every(value => value === 0), 'invalid generation or lattice');
-  need(url.pathname.endsWith('/generation=' + manifest.generation + '/manifest.json'), 'generation path mismatch');
+  need(url.pathname.replace(/%3d/gi, '=').endsWith('/generation=' + manifest.generation + '/manifest.json'), 'generation path mismatch');
   need(Array.isArray(manifest.repositories) && manifest.repositories.length === 10, 'invalid federation repositories');
   const repositories = new Map();
   const prefix = 'data/cc001-road-federation/' + manifest.generation;

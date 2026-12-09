@@ -10,7 +10,7 @@ const generation = 'a9e6816c7a20';
 const crs = 'EPSG:27700';
 const prefix = 'data/cc001-road-federation/' + generation;
 const base = 'https://raw.githubusercontent.com/Ventusltd/';
-const index = base + 'data-federation-map-for-globalgrid2050-all-repos/' + commit + '/generation=' + generation + '/';
+const index = base + 'data-federation-map-for-globalgrid2050-all-repos/' + commit + '/generation%3D' + generation + '/';
 const repo = 'roads-1';
 const payload = base + repo + '/' + commit + '/' + prefix + '/';
 const encode = value => Buffer.from(JSON.stringify(value));
