@@ -1,0 +1,50 @@
+[
+ {
+  "old": "/* CC001 circular steering: presentation-only successor to ORIENT-17A.",
+  "replacement": "/* CC001 quiet dark compass: presentation-only successor to circular steering."
+ },
+ {
+  "old": "fill=\"#081820\" stroke=\"#367078\"",
+  "replacement": "fill=\"#081820\" fill-opacity=\".18\" stroke=\"#367078\""
+ },
+ {
+  "old": "role=\"status\">Direction uncertain</strong>",
+  "replacement": "role=\"status\"></strong>"
+ },
+ {
+  "old": "background:#081820ed;color:#e4f7f7;display:flex",
+  "replacement": "background:rgba(8,24,32,.30);color:#e4f7f7;display:flex"
+ },
+ {
+  "old": "background:#081820;color:#e4f7f7;border:1px solid #367078",
+  "replacement": "background:rgba(8,24,32,.35);color:#e4f7f7;border:1px solid #367078"
+ },
+ {
+  "old": "#orient17a-reason{display:block;color:#b6d4d6;font-size:10px;overflow-wrap:anywhere}",
+  "replacement": "#orient17a-reason{display:none!important} #orient17a-label:empty,#orient17a-distance:empty,#field-compass-reading:empty{display:none}"
+ },
+ {
+  "old": "label=card.querySelector('strong')",
+  "replacement": "label=card.querySelector('#orient17a-label')"
+ },
+ {
+  "old": "priorLabel=stableLabel(guide,priorLabel);label.textContent=!active?'Select direct guidance':priorLabel;",
+  "replacement": "priorLabel=showArrow?stableLabel(guide,priorLabel):null;label.textContent=showArrow?priorLabel:'';"
+ },
+ {
+  "old": "   reason.textContent=!active?(state==='denied'?'Compass permission denied':state==='unsupported'||state==='unavailable'?'Compass unavailable':'Start manual orientation in SatNav'):(state==='denied'?'Compass permission denied':state==='unsupported'||state==='unavailable'?'Compass unavailable':guide.reason)||(trueHeading?.source?.altitudeAssumed?'Altitude assumed · compass not independently cross-checked':'Compass not independently cross-checked');",
+  "replacement": "   reason.textContent='';"
+ },
+ {
+  "old": "   if(state==='active')reading.textContent=raw&&now-raw.timestampMs<=3000?'Compass reading · '+(trueHeading?'true reference':'reference unverified'):'Waiting for fresh compass';",
+  "replacement": "   if(state==='active')reading.textContent='';"
+ },
+ {
+  "old": "reading.textContent='Compass '+status;render();",
+  "replacement": "reading.textContent='';render();"
+ },
+ {
+  "old": "state='pending';reading.textContent='Compass permission pending';",
+  "replacement": "state='pending';reading.textContent='';"
+ }
+]

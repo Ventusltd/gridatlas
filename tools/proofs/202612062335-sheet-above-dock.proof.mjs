@@ -135,6 +135,12 @@ if (promoted) {
   const p=prior.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(p.sha256,'6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27');assert.equal(hash(read(resolve('atlas',p.path))),p.sha256);
   const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.generation,'202612082246');assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(hash(read(resolve('atlas',n.path))),n.sha256);
   assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612082246-composition.json').toString()));
+} else if (live.generation === '202612091105') {
+ const original=json('atlas/manifests/202612062355-composition.json'),prior=json('atlas/manifests/202612082107-composition.json');
+ assert.equal(prior.previous_generation,'202612062355');assert.equal(live.previous_generation,'202612082107');assert.equal(original.promoted_from_preview,'./v/'+G+'/current.json');assert.deepEqual(live.cartridge_order,pin.cartridge_order);
+ for(const c of pin.cartridges){const o=original.cartridges.find(x=>x.id===c.id);assert.equal(o.sha256,c.sha256,c.id);assert.equal(resolve('atlas',o.path),resolve(base,c.path),c.id);if(c.id!=='satnav-field-compass'){assert.deepEqual(prior.cartridges.find(x=>x.id===c.id),o,c.id);assert.deepEqual(live.cartridges.find(x=>x.id===c.id),o,c.id);}}
+ const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.generation,'202612091105');assert.equal(n.sha256,'91feb4f570ed1194d0428d9f42a2076c064cb7011a2d362b6add09daa7031ec5');assert.equal(hash(read(resolve('atlas',n.path))),n.sha256);
+ assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612091105-composition.json').toString()));
 } else if (live.generation !== PRED) {
   // Promoted as its own generation (as #172 did): the live pointer composes exactly these files.
   assert.equal(live.promoted_from_preview, './v/' + G + '/current.json', 'live is ' + live.generation + ', promoted from this preview');
