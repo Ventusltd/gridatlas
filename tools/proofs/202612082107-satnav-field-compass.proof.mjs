@@ -14,5 +14,6 @@ for(const p of man.runtime_dependency_pins){const raw=read(p.path);assert.equal(
 const c=man.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(c.sha256,'6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27');assert.equal(c.generation,G);
 assert.equal(read('atlas/v/'+G+'/index.html').toString(),read('atlas/v/'+P+'/index.html').toString());
 if(live.generation===G){assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/'+G+'-composition.json').toString()));assert.ok(read('STATE.md').toString().includes(G+' · '));}
+else if(live.generation==='202612082246'){assert.equal(live.previous_generation,G);assert.deepEqual(live.cartridge_order,man.cartridge_order);for(const c of man.cartridges)if(c.id!=='satnav-field-compass')assert.deepEqual(live.cartridges.find(x=>x.id===c.id),c);const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(sha(read(resolve('atlas',n.path))),n.sha256);}
 else assert.equal(live.generation,P);
 console.log('PASS circular steering composition: all inherited cartridge and runtime dependency hashes, immutable shell, pointer and loader retained');

@@ -26,6 +26,35 @@ concurrency:
 
 jobs:
 
+  cc001-compass-02-composed:
+    if: github.event.pull_request.head.ref == 'engineering/cc001-satnav-compass-02'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check atlas/modules/202612082246-classic-compass.js
+      - run: node tools/satnav/steering/202612082246-build.mjs
+      - run: node tools/proofs/202612082246-satnav-field-compass.proof.mjs
+      - run: node tools/scope/loop.mjs lint
+      - run: node tools/scope/loop.mjs state --stdout | diff - STATE.md
+      - run: node --test tools/satnav/orientation/*.test.mjs
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Record published baseline and compare candidate in actual composed application
+        env:
+          CC001_BROWSER: ${{ matrix.browser }}
+        run: node tools/proofs/cc001-compass-02-composed.browser.mjs
+
   cc001-circular-steering:
     if: github.event.pull_request.head.ref == 'engineering/cc001-circular-steering-selector'
     runs-on: ubuntu-24.04
