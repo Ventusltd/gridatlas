@@ -135,6 +135,17 @@ if (promoted) {
   const p=prior.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(p.sha256,'6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27');assert.equal(hash(read(resolve('atlas',p.path))),p.sha256);
   const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.generation,'202612082246');assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(hash(read(resolve('atlas',n.path))),n.sha256);
   assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612082246-composition.json').toString()));
+} else if (live.generation === '202612090340') {
+  const original = json('atlas/manifests/202612062355-composition.json');
+  const circular = json('atlas/manifests/202612082107-composition.json');
+  const classic = json('atlas/manifests/202612082246-composition.json');
+  assert.equal(circular.previous_generation,'202612062355');assert.equal(classic.previous_generation,'202612082107');assert.equal(live.previous_generation,'202612082246');
+  assert.equal(original.promoted_from_preview,'./v/'+G+'/current.json');
+  assert.deepEqual(live.cartridge_order,pin.cartridge_order);
+  for(const c of pin.cartridges){const o=original.cartridges.find(x=>x.id===c.id);assert.equal(o.sha256,c.sha256,c.id);assert.equal(resolve('atlas',o.path),resolve(base,c.path),c.id);if(c.id!=='satnav-field-compass'){assert.deepEqual(circular.cartridges.find(x=>x.id===c.id),o,c.id);assert.deepEqual(classic.cartridges.find(x=>x.id===c.id),o,c.id);if(c.id!=='satnav-start-walk')assert.deepEqual(live.cartridges.find(x=>x.id===c.id),o,c.id);}}
+  const compass=live.cartridges.find(c=>c.id==='satnav-field-compass');assert.deepEqual(compass,classic.cartridges.find(c=>c.id===compass.id));assert.equal(compass.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(hash(read(resolve('atlas',compass.path))),compass.sha256);
+  const walk=live.cartridges.find(c=>c.id==='satnav-start-walk');assert.equal(walk.generation,'202612090340');assert.equal(walk.sha256,'ebca4a3a36c12c6928b80d1900cb1e93733fde838910ca98b6ec9294796baf90');assert.equal(hash(read(resolve('atlas',walk.path))),walk.sha256);
+  assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612090340-composition.json').toString()));
 } else if (live.generation !== PRED) {
   // Promoted as its own generation (as #172 did): the live pointer composes exactly these files.
   assert.equal(live.promoted_from_preview, './v/' + G + '/current.json', 'live is ' + live.generation + ', promoted from this preview');

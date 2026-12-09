@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612082246",
- "previous_generation": "202612082107",
+ "generation": "202612090340",
+ "previous_generation": "202612082246",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -863,15 +863,15 @@
   },
   {
    "id": "satnav-start-walk",
-   "generation": "202612040110",
-   "version": "v9.213",
+   "generation": "202612090340",
+   "version": "v9.216.3",
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-layout-import",
-   "path": "./modules/202612040110-orient17b-walk.js",
-   "sha256": "48156ea8d0dfdc5e18297e998400eaea2269c9bf122054d608b9e4ce6f28376d",
-   "bytes": 22143,
-   "source": "VEDIC snapshot provider integration; no production promotion",
+   "path": "./modules/202612090340-local-survey-walk.js",
+   "sha256": "ebca4a3a36c12c6928b80d1900cb1e93733fde838910ca98b6ec9294796baf90",
+   "bytes": 22458,
+   "source": "Local planned survey waypoint turns, existing native GPS/compass and waypoint arrival unchanged.",
    "immutable_shell_modified": false
   },
   {
@@ -994,15 +994,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612082246-composition.json",
+ "composition_manifest": "./manifests/202612090340-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216.2",
- "composition_id": "202612082246-gridatlas-v9.216.2-classic-compass",
+ "composition_version": "v9.216.3",
+ "composition_id": "202612090340-gridatlas-v9.216.3-local-survey-turns",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -1017,9 +1017,9 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Owner-authorised V9.216.2 classic floating compass promotion candidate. Source rebuilt from V9.216.1, corrected explicit direction and reason selectors; all other cartridges and runtime pins unchanged. Full composed comparative browser and release gates required before merging; physical phone acceptance separate.",
- "superseded_generation": "202612082107",
- "candidate_predecessor": "202612082107",
+ "composition_note": "Local survey waypoint-turn candidate, no external routing requests for survey geometry. White compass inherited. No national routing or cold-start offline acceptance; check access.",
+ "superseded_generation": "202612082246",
+ "candidate_predecessor": "202612082246",
  "loader": "v2",
  "runtime_dependency_pins": [
   {
@@ -1286,6 +1286,11 @@
    "path": "tools/satnav/guidance/ordered.mjs",
    "bytes": 4802,
    "sha256": "6bb5ed6df1ace1d1e3c1093fd480f2edb71470649c699d5d76781df5b1bb8547"
+  },
+  {
+   "path": "tools/satnav/guidance/local-survey-turn.mjs",
+   "sha256": "764828d99285b35a15913d96f20d174478649381007f307f9adb7e9489404c6e",
+   "bytes": 1513
   }
  ],
  "owner_test_mode": "unified",
@@ -1312,5 +1317,5 @@
   "wmm_support": "e8100432256c5b0c3818f0207777d796aefdd0b2"
  },
  "planning_generation": "202612021205",
- "walking_generation": "202612040110"
+ "walking_generation": "202612090340"
 }

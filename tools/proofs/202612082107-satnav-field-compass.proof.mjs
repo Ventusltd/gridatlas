@@ -15,5 +15,12 @@ const c=man.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(c.sha
 assert.equal(read('atlas/v/'+G+'/index.html').toString(),read('atlas/v/'+P+'/index.html').toString());
 if(live.generation===G){assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/'+G+'-composition.json').toString()));assert.ok(read('STATE.md').toString().includes(G+' · '));}
 else if(live.generation==='202612082246'){assert.equal(live.previous_generation,G);assert.deepEqual(live.cartridge_order,man.cartridge_order);for(const c of man.cartridges)if(c.id!=='satnav-field-compass')assert.deepEqual(live.cartridges.find(x=>x.id===c.id),c);const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(sha(read(resolve('atlas',n.path))),n.sha256);}
+else if(live.generation==='202612090340'){
+ const successor=json('atlas/manifests/202612082246-composition.json');assert.equal(successor.previous_generation,G);assert.equal(live.previous_generation,'202612082246');assert.deepEqual(live.cartridge_order,man.cartridge_order);
+ for(const c of man.cartridges)if(c.id!=='satnav-field-compass'){assert.deepEqual(successor.cartridges.find(x=>x.id===c.id),c);if(c.id!=='satnav-start-walk')assert.deepEqual(live.cartridges.find(x=>x.id===c.id),c);}
+ const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.deepEqual(n,successor.cartridges.find(x=>x.id===n.id));assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(sha(read(resolve('atlas',n.path))),n.sha256);
+ const w=live.cartridges.find(x=>x.id==='satnav-start-walk');assert.equal(w.generation,'202612090340');assert.equal(w.sha256,'ebca4a3a36c12c6928b80d1900cb1e93733fde838910ca98b6ec9294796baf90');assert.equal(sha(read(resolve('atlas',w.path))),w.sha256);
+ assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612090340-composition.json').toString()));
+}
 else assert.equal(live.generation,P);
 console.log('PASS circular steering composition: all inherited cartridge and runtime dependency hashes, immutable shell, pointer and loader retained');

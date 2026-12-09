@@ -16,4 +16,9 @@ let source=read('atlas/modules/202612040110-orient17b-walk.js').toString();
 assert.equal(sha(source),'48156ea8d0dfdc5e18297e998400eaea2269c9bf122054d608b9e4ce6f28376d');
 for(const {old,replacement} of json('tools/satnav/steering/202612090340-survey-edits.json')){assert.equal(source.split(old).length,2);source=source.replace(old,()=>replacement);}
 assert.equal(source,read('atlas/modules/202612090340-local-survey-walk.js').toString());
+const live=json('atlas/current.json');
+if(live.generation===G){
+ assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/'+G+'-composition.json').toString()));
+ assert.ok(read('STATE.md').toString().includes(G+' · '));
+}
 console.log('PASS local survey candidate exact source reproduction and inherited compass/runtime pins');

@@ -301,6 +301,16 @@ for (const c of own) {
     if(r.code!==0||!fs.existsSync(out)){R.fail(name,'classic steering rebuild failed: '+(r.stderr||r.stdout).trim().slice(0,220));continue;}
     same(name,out,c.file);
     if(sha256(fs.readFileSync(out))!==c.sha256) R.fail(name+' pin','rebuilt classic compass SHA differs');
+  } else if (c.id === 'satnav-start-walk' && G === '202612090340') {
+    const tree=path.join(work,'cc001-local-survey-source');
+    for(const rel of ['atlas/modules/202612040110-orient17b-walk.js','tools/satnav/steering/202612090340-survey-edits.json','tools/satnav/steering/202612090340-survey-build.mjs']){
+      const dest=path.join(tree,rel);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(abs(rel),dest);
+    }
+    const out=path.join(work,path.basename(c.file));
+    const r=run(['node',path.join(tree,'tools/satnav/steering/202612090340-survey-build.mjs'),out],{cwd:tree});
+    if(r.code!==0||!fs.existsSync(out)){R.fail(name,'local survey rebuild failed: '+(r.stderr||r.stdout).trim().slice(0,220));continue;}
+    same(name,out,c.file);
+    if(sha256(fs.readFileSync(out))!==c.sha256) R.fail(name+' pin','rebuilt local survey walk SHA differs');
   } else if (['grid-journey-preview', 'grid-vicinity'].includes(c.id)) {
     // Rebuild source-owned explorer modules in an empty tree. No expected output enters it.
     const kind = c.id === 'grid-journey-preview' ? 'journey' : 'vicinity';
