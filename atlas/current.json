@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612082246",
- "previous_generation": "202612082107",
+ "generation": "202612082107",
+ "previous_generation": "202612062355",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -815,13 +815,13 @@
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-waypoint-map",
-   "path": "./modules/202612082246-classic-compass.js",
-   "sha256": "dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4",
+   "path": "./modules/202612082107-circular-steering.js",
+   "sha256": "6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27",
    "preview_only": false,
-   "bytes": 14945,
-   "generation": "202612082246",
-   "version": "v9.216.2",
-   "source": "CC001-COMPASS-02 classic floating compass, explicit direction and status bindings, measured address clearance and native panel API. Prior ORIENT sensor and navigation mathematics preserved.",
+   "bytes": 10797,
+   "generation": "202612082107",
+   "version": "v9.216.1",
+   "source": "Existing ORIENT compass: compact Route/Compass selector; true-heading rose and relative arrow; original sensor guards retained.",
    "immutable_shell_modified": false
   },
   {
@@ -994,15 +994,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612082246-composition.json",
+ "composition_manifest": "./manifests/202612082107-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216.2",
- "composition_id": "202612082246-gridatlas-v9.216.2-classic-compass",
+ "composition_version": "v9.216.1",
+ "composition_id": "202612082107-gridatlas-v9.216.1-circular-steering",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -1017,9 +1017,9 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Owner-authorised V9.216.2 classic floating compass promotion candidate. Source rebuilt from V9.216.1, corrected explicit direction and reason selectors; all other cartridges and runtime pins unchanged. Full composed comparative browser and release gates required before merging; physical phone acceptance separate.",
- "superseded_generation": "202612082107",
- "candidate_predecessor": "202612082107",
+ "composition_note": "Owner-authorised V9.216.1 circular SatNav steering: one compass cartridge changed; immutable shell, native map/GPS, routing controller and all other cartridges unchanged. Exact candidate b1d86c768d3948176497e76b50b692157bcc8c2b passed Chromium and WebKit fixture matrix (run 48163816701). Physical sensor and national road routing acceptance remain unverified.",
+ "superseded_generation": "202612062355",
+ "candidate_predecessor": "202612062355",
  "loader": "v2",
  "runtime_dependency_pins": [
   {
@@ -1312,5 +1312,6 @@
   "wmm_support": "e8100432256c5b0c3818f0207777d796aefdd0b2"
  },
  "planning_generation": "202612021205",
- "walking_generation": "202612040110"
+ "walking_generation": "202612040110",
+ "promoted_from_preview": "./v/202612082107/current.json"
 }
