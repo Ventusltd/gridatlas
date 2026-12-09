@@ -24,7 +24,7 @@ const snapshot=(version)=>{
  // Verify the rendered path's rotation in its parent SVG coordinate system.
  // WebKit correctly applies an SVG transform attribute without exposing it as CSS.
  // The screen matrices cancel viewBox, page positioning and ancestor transforms.
- const pathMatrix=pointer?.getScreenCTM(),parentMatrix=a?.parentElement?.getScreenCTM();
+ const pathMatrix=pointer?.getScreenCTM?.(),parentMatrix=a?.parentElement?.getScreenCTM?.();
  let renderedMatrix=null,renderedAngle=null;
  if(pathMatrix&&parentMatrix){
   const m=parentMatrix.inverse().multiply(pathMatrix);
