@@ -1,0 +1,14 @@
+[
+ {
+  "old": "{createSnapshotProvider, snapshot}] = await Promise.all([",
+  "replacement": "{createSnapshotProvider, snapshot}, {plannedSurveyTurn}] = await Promise.all(["
+ },
+ {
+  "old": "    import(new URL('tools/satnav/regional/vedic-snapshot-provider.mjs',root)),",
+  "replacement": "    import(new URL('tools/satnav/regional/vedic-snapshot-provider.mjs',root)),\n    import(new URL('tools/satnav/guidance/local-survey-turn.mjs',root)),"
+ },
+ {
+  "old": "              parts.push('Waypoint ' + (guidance.targetIndex + 1) + ' of ' + targets.length, distance(guidance.distanceM) + ' to waypoint');",
+  "replacement": "              parts.push('Waypoint ' + (guidance.targetIndex + 1) + ' of ' + targets.length, distance(guidance.distanceM) + ' to waypoint');\n              const turn=plannedSurveyTurn({from:api.getEndpoints()[0],targets,guidance,maths:api.maths});\n              if(turn)parts.push(turn.label+' at waypoint · '+distance(turn.distanceM)+' away · check access');"
+ }
+]

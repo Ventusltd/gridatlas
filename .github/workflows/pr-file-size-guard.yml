@@ -27,7 +27,7 @@ concurrency:
 jobs:
 
   cc001-compass-02-composed:
-    if: github.event.pull_request.head.ref == 'engineering/cc001-satnav-compass-02'
+    if: github.event.pull_request.head.ref == 'engineering/cc001-satnav-compass-02' || github.event.pull_request.head.ref == 'engineering/cc001-local-survey-turns'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -50,9 +50,22 @@ jobs:
       - run: node tools/scope/loop.mjs state --stdout | diff - STATE.md
       - run: node --test tools/satnav/orientation/*.test.mjs
       - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Local survey source and unit gates
+        if: github.event.pull_request.head.ref == 'engineering/cc001-local-survey-turns'
+        run: |
+          node --check atlas/modules/202612090340-local-survey-walk.js
+          node tools/proofs/202612090340-local-survey-turn.proof.mjs
+          node --test tools/satnav/guidance/local-survey-turn.test.mjs
       - name: Record published baseline and compare candidate in actual composed application
         env:
           CC001_BROWSER: ${{ matrix.browser }}
+        run: node tools/proofs/cc001-compass-02-composed.browser.mjs
+      - name: Compare local survey candidate and verify offline waypoint turns
+        if: github.event.pull_request.head.ref == 'engineering/cc001-local-survey-turns'
+        env:
+          CC001_BROWSER: ${{ matrix.browser }}
+          CC001_CANDIDATE_GENERATION: '202612090340'
+          CC001_LOCAL_SURVEY: '1'
         run: node tools/proofs/cc001-compass-02-composed.browser.mjs
 
   cc001-circular-steering:

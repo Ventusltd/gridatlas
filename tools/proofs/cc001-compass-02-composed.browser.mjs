@@ -5,7 +5,7 @@ import {chromium,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 const engine=process.env.CC001_BROWSER||'chromium';
 const port=8873,server=spawn(process.execPath,['tools/satnav/serve.mjs',String(port)],{stdio:'inherit'});
-const versions={reference:'202612040127',regression:'202612082107',candidate:'202612082246'};
+const versions={reference:'202612040127',regression:'202612082107',candidate:process.env.CC001_CANDIDATE_GENERATION||'202612082246'};
 // Run the requested focused mobile comparison first; all seven inherited viewports remain mandatory.
 const views=[[393,852],[320,568],[375,667],[430,932],[568,320],[852,393],[1440,900]];
 const at=[-.4,51.55], epoch=Date.UTC(2026,11,8,12);
@@ -86,6 +86,30 @@ async function scenario(browser,version,width,height,shared=null){
   await page.clock.setFixedTime(new Date(epoch+22000));await page.evaluate(p=>{ccFix(p);ccHeading(45,99);},fix);await sleep(300);const invalid=await page.evaluate(snapshot,version);assert.equal(invalid.angle,null);assert.equal(invalid.visible,false);if(version===versions.candidate)assert.equal(invalid.hiddenAttribute,true);
   if(version===versions.candidate){await page.locator('#cc001-compass-close').click();assert.equal(await page.locator('#orient17a-direction').isVisible(),false);checkActive(await page.evaluate(snapshot,version));await toggle.click();await page.locator('#field-compass-toggle').click();checkActive(await page.evaluate(snapshot,version));await toggle.click();}
   if(!(await panel.isVisible()))await toggle.click();await page.locator('#satnav-walk-stop').click();assert.equal((await page.evaluate(snapshot,version)).tracking,false);assert.equal((await page.evaluate(snapshot,version)).angle,null);
+  if(version===versions.candidate&&process.env.CC001_LOCAL_SURVEY==='1'){
+   // Native imported plan and existing watch, not a second map or mocked navigation engine.
+   await page.clock.setFixedTime(new Date(epoch+30000));
+   await page.evaluate(()=>document.querySelector('#satnav-compact').satnavSurvey.replacePlan([[-.4,51.55],[-.4,51.55052],[-.3992,51.55052]]));
+   if(!(await panel.isVisible()))await toggle.click();
+   await page.locator('#satnav-walk-start').click();
+   await page.clock.setFixedTime(new Date(epoch+30500));
+   await page.evaluate(()=>ccFix([-.4,51.55]));
+   const guidance=page.locator('#satnav-walk-guidance');
+   await page.waitForFunction(()=>document.querySelector('#satnav-walk-guidance').textContent.includes('Planned right turn at waypoint'),{},{timeout:10000});
+   assert.match(await guidance.textContent(),/Waypoint 1 of 2.*58 m to waypoint.*Planned right turn at waypoint.*58 m away.*check access/);
+   const beforeOffline=await page.evaluate(()=>({map:window.__cc001Map===document.querySelector('#satnav-compact').satnavSurvey.getMap(),watches:structuredClone(window.__cc001Watches)}));
+   await context.setOffline(true);
+   await page.clock.setFixedTime(new Date(epoch+31000));await page.evaluate(()=>ccFix([-.4,51.55]));
+   assert.match(await guidance.textContent(),/Planned right turn at waypoint/);
+   for(const ms of [32000,33000,34000]){await page.clock.setFixedTime(new Date(epoch+ms));await page.evaluate(()=>ccFix([-.4,51.55052]));}
+   assert.match(await guidance.textContent(),/Waypoint 2 of 2/);
+   assert.doesNotMatch(await guidance.textContent(),/Planned right turn at waypoint/);
+   const afterOffline=await page.evaluate(()=>({map:window.__cc001Map===document.querySelector('#satnav-compact').satnavSurvey.getMap(),watches:structuredClone(window.__cc001Watches)}));
+   assert.deepEqual(afterOffline,beforeOffline);assert.equal(afterOffline.map,true);
+   await context.setOffline(false);
+   await page.locator('#satnav-walk-stop').click();
+   console.log('PASS local offline survey turns '+engine+' '+width+'x'+height);
+  }
   assert.deepEqual(errors,[]);return {values,pos,target,fix};
  }finally{await context.close();}
 }

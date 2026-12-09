@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as maths from '../vendor/9698781539e549deaa6ecaa4a2b34610c1f9fd29/vendor/grid-distance-maths/src/geodesy.mjs';
+import {plannedSurveyTurn} from './local-survey-turn.mjs';
+const from=[-.4,51.55],via=[-.4,51.55052],right=[-.3992,51.55052],left=[-.4008,51.55052],ahead=[-.4,51.55104];
+const at=(...coordinates)=>coordinates.map((coordinate,i)=>({id:String(i),coordinate}));
+const guide={status:'guiding',targetIndex:0,distanceM:58};
+const call=(targets,guidance=guide,origin=from)=>plannedSurveyTurn({from:origin,targets,guidance,maths});
+test('right and left bends use planned geometry, not device heading',()=>{assert.equal(call(at(via,right)).label,'Planned right turn');assert.equal(call(at(via,left)).label,'Planned left turn');});
+test('straight and reversal distinguished without claiming a road or permission',()=>{assert.equal(call(at(via,ahead)).label,'Continue along plan');assert.equal(call(at(via,from)).label,'Planned reversal');assert.equal(call(at(via,right)).scope,'survey-plan-only');});
+test('countdown is existing live distance, not geometric leg length',()=>{assert.equal(call(at(via,right),{...guide,distanceM:12}).distanceM,12);});
+test('next waypoint uses prior planned pin and final pin has no turn',()=>{assert.equal(call(at(via,right,[right[0],right[1]+.00052]),{...guide,targetIndex:1}).label,'Planned left turn');assert.equal(call(at(via,right),{...guide,targetIndex:1}),null);});
+test('invalid, stale, complete or ambiguous guidance gives no instruction',()=>{for(const g of [{...guide,status:'waiting'},{...guide,status:'complete'},{...guide,distanceM:NaN},{...guide,distanceM:-1},{...guide,targetIndex:-1},{...guide,targetIndex:0.5}])assert.equal(call(at(via,right),g),null);});
+test('missing origin, coincident, very short, invalid and antimeridian legs suppressed',()=>{assert.equal(call(at(via,right),guide,null),null);assert.equal(call(at(via,via)),null);assert.equal(call(at(via,[-.4,51.550521])),null);assert.equal(call(at(via,[181,0])),null);assert.equal(call(at([-179,0],[-178,0]),guide,[179,0]),null);});
