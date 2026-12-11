@@ -1,0 +1,19 @@
+name: CC001 RN08 national roads first gate
+on:
+  push:
+    branches: [engineering/cc001-rn08-national-roads-layer]
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tools/satnav/regional/cc001-national-roads-layer.test.mjs
+      - run: node tools/satnav/regional/cc001-national-roads-preview.mjs
+      - run: node --check atlas/v/cc001-rn08-national-roads/rn08-core.js
