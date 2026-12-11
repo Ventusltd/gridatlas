@@ -27,6 +27,8 @@ replace('    const GRID_CONFIG = deepFreeze(config);',`    const national = conf
         const finish=(callback,value)=>{
           signal.removeEventListener('abort',cancel);
           worker.terminate();
+          // Timestamp the return of terminate(), not proof of OS memory release.
+          if(callback===resolve)value.workerTerminationRequestedAt=performance.now();
           callback(value);
         };
         const cancel=()=>finish(reject,signal.reason);
@@ -55,10 +57,24 @@ replace('    const GRID_CONFIG = deepFreeze(config);',`    const national = conf
         const started=performance.now();
         const result=await rn09ReadWindow({longitude:point.lng,latitude:point.lat,crs:new URLSearchParams(location.search).get('cc001-crs')||'EPSG:27700'},request);
         if(rn08Request!==request||request.signal.aborted)return;
+        // RN11: only the browser harness installs this barrier. Keep the same
+        // Blob live, and do not create its URL or submit it until released.
+        let rn11PreSubmit;
+        if(typeof window.__RN11_BEFORE_SET_DATA__==='function'){
+          const barrierEnteredAt=performance.now();
+          await window.__RN11_BEFORE_SET_DATA__({
+            workerTerminationRequestedAt:result.workerTerminationRequestedAt,
+            barrierEnteredAt,blobBytes:result.blob.size
+          });
+          const barrierResumedAt=performance.now();
+          rn11PreSubmit={workerTerminationRequestedAt:result.workerTerminationRequestedAt,
+            barrierEnteredAt,barrierResumedAt,barrierHeldMs:barrierResumedAt-barrierEnteredAt};
+          if(rn08Request!==request||request.signal.aborted)return;
+        }
         rn08LayerUrl=URL.createObjectURL(result.blob);
         source.setData(rn08LayerUrl);
         const submittedAt=performance.now();
-        window.__RN08_ROADS__={phase:'ready',...result.metrics,submittedAt,loadAndSubmitMs:submittedAt-started};
+        window.__RN08_ROADS__={phase:'ready',...result.metrics,submittedAt,loadAndSubmitMs:submittedAt-started,...(rn11PreSubmit?{rn11PreSubmit}:{})};
         updateUIState('national_roads',result.metrics.missing||result.metrics.affected||result.metrics.unresolved?'PARTIAL':result.metrics.features?'OK':'EMPTY');
       }catch(error){
         if(rn08Request!==request||request.signal.aborted)return;

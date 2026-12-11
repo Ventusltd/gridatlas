@@ -7,6 +7,15 @@ assert.ok(['chromium','webkit'].includes(engine));
 const engineOptions=engine==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {};
 const browser=await ({chromium,webkit})[engine].launch(engineOptions);
 const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+// Installed before navigation, only in this test context. No product control.
+await page.addInitScript(()=>{
+ window.__RN11_BEFORE_SET_DATA__=details=>new Promise(resolve=>{
+  window.__RN11_GATE__={...details,pending:true,release(){
+   this.pending=false;
+   resolve();
+  }};
+ });
+});
 const diagnostics=[],pageErrors=[];
 const record=x=>{if(diagnostics.length>=80)diagnostics.shift();diagnostics.push(x);};
 page.on('pageerror',e=>{pageErrors.push(String(e));record(String(e));});
@@ -28,7 +37,7 @@ function browserPss(){
     const type=command.match(/(?:^|\0)--type=([^\0]+)/)?.[1];
     // Output process roles only, not client paths, flags or environment.
     const role=type==='renderer'?'renderer':type==='gpu-process'?'gpu':type==='utility'?'utility':
-     /WebKitWebProcess/.test(command)?'webkit-web':/WebKitNetworkProcess/.test(command)?'webkit-network':'other';
+     /WebKitWebProcess/.test(command)?'webkit-web':/WebKitNetworkProcess/.test(command)?'webkit-network':'unknown';
     const pss=Number(readFileSync('/proc/'+pid+'/smaps_rollup','utf8').match(/^Pss:\s+(\d+) kB$/m)?.[1]??0);
     byProcess[role]=(byProcess[role]??0)+pss;
    }
@@ -84,11 +93,41 @@ try{
    return snapshot;
   };
   timer=setInterval(observe,100);
+  await page.evaluate(()=>{delete window.__RN11_GATE__;});
   await select(true);
+  await page.waitForFunction(()=>window.__RN11_GATE__?.pending||window.__RN08_ROADS__?.phase==='failed',null,{timeout:180000});
+  const gate=await page.evaluate(()=>{
+   const g=window.__RN11_GATE__;
+   const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+   const data=map.getSource('src-national_roads').serialize().data;
+   return {pending:g?.pending,blobBytes:g?.blobBytes,
+    workerTerminationRequestedAt:g?.workerTerminationRequestedAt,barrierEnteredAt:g?.barrierEnteredAt,
+    sourceEmpty:data?.type==='FeatureCollection'&&data.features.length===0,status:window.__RN08_ROADS__?.phase};
+  });
+  assert.equal(gate.pending,true,JSON.stringify(gate));
+  assert.equal(gate.sourceEmpty,true,'National Roads source must remain empty before submission');
+  assert.ok(gate.blobBytes>0&&Number.isFinite(gate.workerTerminationRequestedAt)&&gate.workerTerminationRequestedAt<=gate.barrierEnteredAt);
+  // A short, matched hold allows the periodic sampler to observe this phase.
+  // The actual duration is reported; it is not evidence that memory was freed.
+  await sleep(250);
+  const sampleStartedAt=Date.now();
+  const preSubmitPss=observe();
+  const sampleEndedAt=Date.now();
+  const releasedAt=await page.evaluate(()=>{
+   const g=window.__RN11_GATE__;
+   if(!g?.pending)throw new Error('RN11 barrier no longer pending');
+   const now=performance.now();
+   g.release();
+   return now;
+  });
+  console.log(JSON.stringify({engine,name,phase:'pre-submit',measurement:'linux-browser-tree-pss-kib',
+   before,preSubmit:preSubmitPss.total,preSubmitIncrease:preSubmitPss.total-before,roles:preSubmitPss.byProcess,
+   ...gate,releasedAt,barrierHeldMs:releasedAt-gate.barrierEnteredAt,sampleStartedAt,sampleEndedAt,limit:pssLimitKiB}));
   await page.waitForFunction(()=>['ready','failed'].includes(window.__RN08_ROADS__?.phase),null,{timeout:180000});
   const m=await page.evaluate(()=>window.__RN08_ROADS__);
   const submittedPss=observe();
   console.log(JSON.stringify({engine,name,...m}));assert.equal(m.phase,'ready',JSON.stringify(m));
+  assert.ok(m.rn11PreSubmit?.barrierHeldMs>=250&&m.rn11PreSubmit.barrierResumedAt<=m.submittedAt,'RN11 barrier must precede submission');
   assert.ok(m.features>0);assert.equal(m.unresolved,0);assert.equal(m.missing,0);assert.equal(m.affected,0);
   assert.ok(m.bytes<=16_000_000&&m.rows<=400_000&&m.chars<=40_000_000&&m.vertices<=250_000);
   const rendered=await (await page.waitForFunction(()=>{
@@ -120,7 +159,7 @@ try{
   await sleep(1000);const after1s=observe();
   await sleep(4000);const after5s=observe();
   clearInterval(timer);timer=undefined;
-  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak:peak.total,after1s:after1s.total,after5s:after5s.total,peakIncrease:peak.total-before,retainedIncrease5s:after5s.total-before,roles:{baseline:baselinePss.byProcess,submitted:submittedPss.byProcess,rendered:renderedPss.byProcess,peak:peak.byProcess,after5s:after5s.byProcess},limit:pssLimitKiB,selectedWay:pos.id}));
+  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,preSubmit:preSubmitPss.total,preSubmitIncrease:preSubmitPss.total-before,submitted:submittedPss.total,rendered:renderedPss.total,peak:peak.total,after1s:after1s.total,after5s:after5s.total,peakIncrease:peak.total-before,retainedIncrease5s:after5s.total-before,roles:{baseline:baselinePss.byProcess,preSubmit:preSubmitPss.byProcess,submitted:submittedPss.byProcess,rendered:renderedPss.byProcess,peak:peak.byProcess,after5s:after5s.byProcess},limit:pssLimitKiB,selectedWay:pos.id}));
   if(peak.total-before>pssLimitKiB)memoryFailures.push({name,peakIncrease:peak.total-before});
  }
  const after=await page.evaluate(ids=>{
