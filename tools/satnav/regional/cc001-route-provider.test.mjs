@@ -27,7 +27,7 @@ function provider(tags = {highway: 'footway'}, options = {}) {
     revision: 'a'.repeat(64),
     isQuarantinedCell: () => Boolean(options.quarantine),
     async planWindow({width}) {
-      assert.ok(width > 4096 && width < 4300);
+      options.widths?.push(width);
       return {cells: [cell]};
     },
     async *readCells(plan, {order, signal}) {
@@ -60,7 +60,9 @@ test('Kuiper fetch order is a stable permutation and visits the origin cell firs
 });
 
 test('routing reuses source node identity and complete original way order', async () => {
-  const result = await provider()(req);
+  const widths = [];
+  const result = await provider(undefined, {widths})(req);
+  assert.deepEqual(widths, [396]);
   assert.deepEqual(result.geometry.coordinates, points.map(n => [n.lon, n.lat]));
   assert.equal(result.eligible, true);
   assert.equal(result.coverageVerified, false);
@@ -69,6 +71,18 @@ test('routing reuses source node identity and complete original way order', asyn
   assert.equal(result.requestId, req.requestId);
   assert.equal(result.graphRevision, 'a'.repeat(64));
   assert.equal(result.generation, 'cc001');
+});
+
+test('a route beyond the local window retries with the full cell margin', async () => {
+  const widths = [];
+  const detour = {id: '4', lon: -1.999, lat: 51.002, tags: {}};
+  const source = provider({highway: 'footway', access: 'private'}, {widths, extra: [
+    row(detour, 'nodes'),
+    row({id: '101', nodes: ['1', '4', '3'], tags: {highway: 'footway'}}, 'ways'),
+  ]});
+  const result = await source(req);
+  assert.deepEqual(widths, [396, 4236]);
+  assert.deepEqual(result.geometry.coordinates, [origin, [detour.lon, detour.lat], target]);
 });
 
 test('duplicates agree byte for byte and restricted paths do not become routes', async () => {

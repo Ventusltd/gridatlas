@@ -3,8 +3,12 @@ import {buildRoutingGraph, routeCandidate} from '../../vedic/snapshot-routing.mj
 import {tileCover} from '../../vedic/regional-core.mjs';
 
 const PITCH = 2048;
+const LOCAL_PADDING = 128;
 const KINDS = ['nodes', 'ways', 'relations'];
 const MAX_RECORDS = 60000;
+const EXPANDABLE = new Set([
+  'unresolved-topology', 'ambiguous-or-identical-snap', 'no-connection-in-snapshot', 'route-exits-admitted-cells',
+]);
 const ATTRIBUTION = 'OpenStreetMap contributors · ODbL 1.0';
 const key = ({i, j}) => i + '/' + j;
 const metres = point => point.map(value => Math.round(value * 1000) / 1000);
@@ -83,8 +87,20 @@ export function createCc001RouteProvider({federation, maths, project}) {
       const toXY = project(crs, target);
       if (!validPoint(fromXY) || !validPoint(toXY)) return fail('outside-projected-coverage');
       const center = metres(fromXY.map((x, i) => (x + toXY[i]) / 2));
-      const width = Math.ceil(Math.max(...fromXY.map((x, i) => Math.abs(x - toXY[i]))) + 2 * PITCH);
-      if (width > 30000) return fail('route-window-budget');
+      const span = Math.max(...fromXY.map((x, i) => Math.abs(x - toXY[i])));
+      const expandedWidth = Math.ceil(span + 2 * PITCH);
+      if (expandedWidth > 30000) return fail('route-window-budget');
+      const local = await routeWindow(Math.ceil(span + 2 * LOCAL_PADDING), center, fromXY, toXY);
+      if (signal.aborted) return fail('cancelled');
+      return EXPANDABLE.has(local.reason) ? await routeWindow(expandedWidth, center, fromXY, toXY) : local;
+    } catch (error) {
+      if (signal.aborted || error?.name === 'AbortError') return fail('cancelled');
+      throw error;
+    } finally {
+      if (active === request) active = null;
+    }
+
+    async function routeWindow(width, center, fromXY, toXY) {
       const plan = await federation.planWindow({crs, center, width, signal});
       const records = Object.fromEntries(KINDS.map(kind => [kind, new Map()]));
       const admitted = new Set();
@@ -151,11 +167,6 @@ export function createCc001RouteProvider({federation, maths, project}) {
         geometry: {type: 'LineString', coordinates}, distanceMm: result.distanceMm, estimatedMs: result.estimatedMs,
         source: ATTRIBUTION, accessVerified: false, coverageVerified: false, objectiveVerified: false, liveTraffic: false,
       };
-    } catch (error) {
-      if (signal.aborted || error?.name === 'AbortError') return fail('cancelled');
-      throw error;
-    } finally {
-      if (active === request) active = null;
     }
   };
 }
