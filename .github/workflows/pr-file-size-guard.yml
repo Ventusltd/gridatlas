@@ -20,8 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  # G203 exact-SHA runs retain predecessor soak diagnostics; other PRs keep normal cancellation.
-  group: pr-file-size-guard-${{ github.event.pull_request.number }}${{ github.event.pull_request.head.ref == 'g203-01-compact-dock' && format('-{0}', github.event.pull_request.head.sha) || '' }}
+  # Keep exact-SHA G203 soak and RN09 memory receipts; other PRs retain normal cancellation.
+  group: pr-file-size-guard-${{ github.event.pull_request.number }}${{ (github.event.pull_request.head.ref == 'g203-01-compact-dock' || github.event.pull_request.head.ref == 'engineering/cc001-rn09-stationary-roads') && format('-{0}', github.event.pull_request.head.sha) || '' }}
   cancel-in-progress: true
 
 jobs:

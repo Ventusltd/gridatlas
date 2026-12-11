@@ -18,14 +18,27 @@ const input=id=>'#scada-ui-container input[data-layer-id="'+id+'"]';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // Linux CI browser-tree PSS includes engine renderer, GPU and worker processes.
 // It is a regression proxy at phone viewport, not a physical mobile heap measurement.
-function browserPss(pid=process.pid, root=true) {
- try {
-  const childPids=readFileSync('/proc/'+pid+'/task/'+pid+'/children','utf8').trim().split(/\s+/).filter(Boolean);
-  const own=root?0:Number(readFileSync('/proc/'+pid+'/smaps_rollup','utf8').match(/^Pss:\s+(\d+) kB$/m)?.[1]??0);
-  return own+childPids.reduce((sum,id)=>sum+browserPss(id,false),0);
- } catch(e) {if(e.code==='ENOENT'||e.code==='ESRCH')return 0;throw e;}
+function browserPss(){
+ const byProcess={};
+ function visit(pid,root=false){
+  try{
+   const childPids=readFileSync('/proc/'+pid+'/task/'+pid+'/children','utf8').trim().split(/\s+/).filter(Boolean);
+   if(!root){
+    const command=readFileSync('/proc/'+pid+'/cmdline','utf8');
+    const type=command.match(/(?:^|\0)--type=([^\0]+)/)?.[1];
+    // Output process roles only, not client paths, flags or environment.
+    const role=type==='renderer'?'renderer':type==='gpu-process'?'gpu':type==='utility'?'utility':
+     /WebKitWebProcess/.test(command)?'webkit-web':/WebKitNetworkProcess/.test(command)?'webkit-network':'other';
+    const pss=Number(readFileSync('/proc/'+pid+'/smaps_rollup','utf8').match(/^Pss:\s+(\d+) kB$/m)?.[1]??0);
+    byProcess[role]=(byProcess[role]??0)+pss;
+   }
+   for(const child of childPids)visit(child);
+  }catch(e){if(e.code!=='ENOENT'&&e.code!=='ESRCH')throw e;}
+ }
+ visit(process.pid,true);
+ return {total:Object.values(byProcess).reduce((a,b)=>a+b,0),byProcess};
 }
-let peak=0,timer;
+let peak,timer;
 try{
  await page.goto('http://127.0.0.1:8873/atlas/v/cc001-rn08-national-roads/',{waitUntil:'domcontentloaded',timeout:90000});
  await page.waitForFunction(()=>document.querySelector('#satnav-compact')?.satnavSurvey?.getMap()?.getLayer('l-national_roads'),null,{timeout:120000});
@@ -55,14 +68,26 @@ try{
  const pssLimitKiB=192*1024; // provisional incremental CI envelope, not a phone guarantee
  for(const [name,position] of [['Lincolnshire',[-0.3,53.12]],['London',[-0.1278,51.5074]]]){
   await page.evaluate(p=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();map.jumpTo({center:p,zoom:13,bearing:0,pitch:0});},position);
-  await page.waitForFunction(()=>!document.querySelector('#satnav-compact').satnavSurvey.getMap().isMoving());
-  await sleep(1000);
-  const before=browserPss(); assert.ok(before>0,'browser memory instrumentation unavailable');
-  peak=before;
-  timer=setInterval(()=>{peak=Math.max(peak,browserPss());},100);
+  await page.waitForFunction(()=>{
+   const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+   return !map.isMoving()&&map.areTilesLoaded();
+  },null,{timeout:30000});
+  // Settle normal basemap activity with National Roads off at the *same*
+  // centre and zoom. This control is not a substitution for the memory gate.
+  await sleep(3000);
+  const baselinePss=browserPss(); const before=baselinePss.total;
+  assert.ok(before>0,'browser memory instrumentation unavailable');
+  peak=baselinePss;
+  const observe=()=>{
+   const snapshot=browserPss();
+   if(snapshot.total>peak.total)peak=snapshot;
+   return snapshot;
+  };
+  timer=setInterval(observe,100);
   await select(true);
   await page.waitForFunction(()=>['ready','failed'].includes(window.__RN08_ROADS__?.phase),null,{timeout:180000});
   const m=await page.evaluate(()=>window.__RN08_ROADS__);
+  const submittedPss=observe();
   console.log(JSON.stringify({engine,name,...m}));assert.equal(m.phase,'ready',JSON.stringify(m));
   assert.ok(m.features>0);assert.equal(m.unresolved,0);assert.equal(m.missing,0);assert.equal(m.affected,0);
   assert.ok(m.bytes<=16_000_000&&m.rows<=400_000&&m.chars<=40_000_000&&m.vertices<=250_000);
@@ -71,6 +96,7 @@ try{
    const n=map.queryRenderedFeatures({layers:['l-national_roads']}).length;
    return n?{visibleFeatures:n,firstObservedRenderMs:performance.now()-window.__RN08_ROADS__.submittedAt}:null;
   },null,{timeout:60000})).jsonValue();
+  const renderedPss=observe();
   console.log(JSON.stringify({engine,name,phase:'render',...rendered}));
   const pos=await (await page.waitForFunction(()=>{
    const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
@@ -91,11 +117,11 @@ try{
   await page.waitForSelector('.maplibregl-popup-content',{state:'detached'});
   await select(false);
   await page.waitForFunction(()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getSource('src-national_roads').serialize().data.features.length===0,null,{timeout:10000});
-  await sleep(1000);const after1s=browserPss();
-  await sleep(4000);const after5s=browserPss();
+  await sleep(1000);const after1s=observe();
+  await sleep(4000);const after5s=observe();
   clearInterval(timer);timer=undefined;
-  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak,after1s,after5s,peakIncrease:peak-before,retainedIncrease5s:after5s-before,limit:pssLimitKiB,selectedWay:pos.id}));
-  if(peak-before>pssLimitKiB)memoryFailures.push({name,peakIncrease:peak-before});
+  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak:peak.total,after1s:after1s.total,after5s:after5s.total,peakIncrease:peak.total-before,retainedIncrease5s:after5s.total-before,roles:{baseline:baselinePss.byProcess,submitted:submittedPss.byProcess,rendered:renderedPss.byProcess,peak:peak.byProcess,after5s:after5s.byProcess},limit:pssLimitKiB,selectedWay:pos.id}));
+  if(peak.total-before>pssLimitKiB)memoryFailures.push({name,peakIncrease:peak.total-before});
  }
  const after=await page.evaluate(ids=>{
   const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
