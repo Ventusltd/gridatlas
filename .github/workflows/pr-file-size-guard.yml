@@ -43,7 +43,7 @@ jobs:
       - run: node tools/satnav/regional/cc001-national-roads-preview.mjs
       - run: node --check atlas/v/cc001-rn08-national-roads/rn08-core.js
   cc001-national-roads-native:
-    if: github.event.pull_request.head.ref == 'engineering/cc001-rn09-stationary-roads'
+    if: github.event.pull_request.head.ref == 'engineering/cc001-rn09-stationary-roads' || github.event.pull_request.head.ref == 'engineering/cc001-rn12-checkpoint-verification'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -53,11 +53,18 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.head_ref == 'engineering/cc001-rn12-checkpoint-verification' && 'ccd2f41a1a3be4c6e98ae9b36de9e905f7778bdf' || github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
+      - name: Verify RN12 checkout and diagnostic syntax
+        if: github.head_ref == 'engineering/cc001-rn12-checkpoint-verification'
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "ccd2f41a1a3be4c6e98ae9b36de9e905f7778bdf"
+          node --check tools/satnav/regional/cc001-national-roads-preview.mjs
+          node --check tools/satnav/regional/cc001-national-roads.browser.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install --with-deps ${{ matrix.browser }}
       - run: node tools/satnav/regional/cc001-national-roads-preview.mjs
       - name: Native Layers and real federation road selection
