@@ -103,6 +103,96 @@ test('rejects a corrupt last part before yielding anything from the cell', async
   const provider = await openCc001Federation(fixture);
   const plan = await provider.planWindow({ crs, center: [17408, 19456], width: 100 });
   await assert.rejects(provider.readCells(plan).next(), /digest mismatch/);
+  assert.equal(provider.cacheSnapshot().cells.entries, 0);
+});
+
+test('moving prefetch reuses verified cells and the foreground route cache', async () => {
+  const fixture = makeFixture(Array.from({ length: 8 }, (_, i) => ({
+    crs, i, j: 8, parts: [[nodeRow(String(i + 1), i, 8, 0)]]
+  })), { affected: [{ crs, i: 0, j: 8 }] });
+  const provider = await openCc001Federation(fixture);
+  const center = [2.5 * 2048, 8.5 * 2048];
+  const first = await provider.prefetchWindow({ crs, center });
+  assert.equal(first.status, 'complete');
+  assert.equal(first.plannedCells, 5);
+  assert.equal(first.warmedCells, 4);
+  assert(!fixture.requests.some(url => url.includes('/gb/0/8/')));
+
+  const shifted = [center[0] + 2048, center[1]];
+  const start = fixture.requests.length;
+  const second = await provider.prefetchWindow({ crs, center: shifted });
+  assert.equal(second.warmedCells, 1);
+  assert.deepEqual(fixture.requests.slice(start), [
+    index + 'columns/27700/5.jsonl', payload + 'gb/5/8/part-00000.parquet'
+  ]);
+
+  const routePlan = await provider.planWindow({ crs, center, width: 100 });
+  const cells = [];
+  for await (const cell of provider.readCells(routePlan)) cells.push(cell);
+  assert.equal(cells[0].records[0].osm_id, '3');
+  assert(Object.isFrozen(cells[0].records[0]));
+  assert.equal(fixture.requests.length, start + 2);
+  assert.equal(provider.cacheSnapshot().cells.entries, 5);
+});
+
+test('a foreground route cancels speculative acquisition before a cell is cached', async () => {
+  const fixture = makeFixture([{ crs, i: 8, j: 9, parts: [[nodeRow('11', 8, 9, 0)], [nodeRow('12', 8, 9, 1)]] }]);
+  let active = 0;
+  let peak = 0;
+  let started;
+  const firstTransfer = new Promise(resolve => { started = resolve; });
+  const frozenPart = payload + 'gb/8/9/part-00001.parquet';
+  let block = true;
+  const provider = await openCc001Federation({
+    ...fixture,
+    async fetcher(url, options) {
+      active++;
+      peak = Math.max(peak, active);
+      try {
+        if (url === frozenPart && block) {
+          block = false;
+          started();
+          await new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+        }
+        return await fixture.fetcher(url, options);
+      } finally {
+        active--;
+      }
+    }
+  });
+  const options = { crs, center: [17408, 19456], width: 100 };
+  const speculative = provider.prefetchWindow(options);
+  await firstTransfer;
+  const routePlan = await provider.planWindow(options);
+  assert.equal((await speculative).status, 'cancelled');
+  assert.equal(provider.cacheSnapshot().cells.entries, 0);
+  const cells = [];
+  for await (const cell of provider.readCells(routePlan)) cells.push(cell);
+  assert.deepEqual(cells[0].records.map(row => row.osm_id), ['11', '12']);
+  assert.equal(provider.cacheSnapshot().cells.entries, 1);
+  assert.equal(peak, 2);
+  assert.equal(provider.cacheSnapshot().peakActiveReads, 2);
+});
+
+test('resident decoded cells stay within the cache entry limit after moving the window', async () => {
+  const fixture = makeFixture(Array.from({ length: 68 }, (_, j) => ({
+    crs, i: 8, j, parts: [[nodeRow(String(j + 1), 8, j, 0)]]
+  })));
+  const provider = await openCc001Federation(fixture);
+  async function readCell(j) {
+    for await (const cell of provider.openWindow({ crs, center: [17408, (j + 0.5) * 2048], width: 100 })) {
+      assert.equal(cell.j, j);
+    }
+  }
+  for (let j = 0; j < 68; j++) await readCell(j);
+  assert.equal(provider.cacheSnapshot().cells.entries, 64);
+  assert.equal(provider.cacheSnapshot().cells.evictions, 4);
+  assert.equal(fixture.requests.length, 70);
+  await readCell(67);
+  assert.equal(fixture.requests.length, 70);
+  await readCell(0);
+  assert.equal(fixture.requests.length, 71);
+  assert.equal(provider.cacheSnapshot().cells.evictions, 5);
 });
 
 test('stale window and non-immutable manifest fail before a request', async () => {

@@ -16,6 +16,13 @@ const MAX_CELL_BYTES = 5_000_000;
 const MAX_CELL_ROWS = 100_000;
 const MAX_WINDOW_BYTES = 90_000_000;
 const CONCURRENT_SHARDS = 2;
+const PREFETCH_WIDTH = 10_000;
+const PREFETCH_BYTES = 4 * 1024 * 1024;
+const CACHE_CELL_BYTES = 40 * 1024 * 1024;
+const CACHE_CELL_ROWS = 150_000;
+const CACHE_CELLS = 64;
+const CACHE_COLUMN_BYTES = 8 * 1024 * 1024;
+const CACHE_COLUMNS = 16;
 
 function need(condition, reason) {
   if (!condition) throw new Error('CC-001 ' + reason);
@@ -37,6 +44,37 @@ function exactManifestUrl(value) {
 
 function cellKey(i, j) {
   return i + '/' + j;
+}
+
+function createCache(maxEntries, maxBytes, maxRows = Infinity) {
+  const entries = new Map();
+  let bytes = 0;
+  let rows = 0;
+  let hits = 0;
+  let evictions = 0;
+  function get(key) {
+    const entry = entries.get(key);
+    if (!entry) return;
+    hits++;
+    entries.delete(key);
+    entries.set(key, entry);
+    return entry.value;
+  }
+  function set(key, value, entryBytes, entryRows = 0) {
+    if (entries.has(key) || entryBytes > maxBytes || entryRows > maxRows) return;
+    while (entries.size >= maxEntries || bytes + entryBytes > maxBytes || rows + entryRows > maxRows) {
+      const oldest = entries.keys().next().value;
+      const entry = entries.get(oldest);
+      entries.delete(oldest);
+      bytes -= entry.bytes;
+      rows -= entry.rows;
+      evictions++;
+    }
+    entries.set(key, { value, bytes: entryBytes, rows: entryRows });
+    bytes += entryBytes;
+    rows += entryRows;
+  }
+  return { get, set, snapshot: () => ({ entries: entries.size, estimatedBytes: bytes, rows, hits, evictions }) };
 }
 
 function parseManifest(manifest, url) {
@@ -130,6 +168,7 @@ function validateRecords(records, cell) {
   need(records.length > 0 && records.length <= MAX_CELL_ROWS, 'cell row budget or empty cell');
   const ordinal = new Map([['nodes', 0], ['ways', 0], ['relations', 0]]);
   const ids = new Set();
+  let estimatedBytes = 0;
   for (const row of records) {
     const kind = row?.record_type;
     const key = kind + '/' + row?.osm_id;
@@ -141,7 +180,11 @@ function validateRecords(records, cell) {
       && !ids.has(key), 'cell record identity, ownership or ordinal mismatch');
     ids.add(key);
     ordinal.set(kind, expected + 1);
+    // Count UTF-16 storage and allowance for each object, scalar and array reference.
+    estimatedBytes += 2 * (row.osm_id.length + row.record_json.length) + 256;
+    Object.freeze(row);
   }
+  return estimatedBytes;
 }
 
 /**
@@ -162,15 +205,45 @@ export async function openCc001Federation({
   const { repositories, columns, quarantine } = parseManifest(manifest, url);
   const isQuarantinedCell = (crs, i, j) => quarantine.has(crs + '/' + cellKey(i, j));
   const plans = new WeakSet();
+  const columnCache = createCache(CACHE_COLUMNS, CACHE_COLUMN_BYTES);
+  const cellCache = createCache(CACHE_CELLS, CACHE_CELL_BYTES, CACHE_CELL_ROWS);
+  const activeReads = new Set();
+  let peakActiveReads = 0;
+  let foregroundCalls = 0;
+  let background = null;
 
-  async function planWindow({ crs, center, width = MAX_WINDOW_METRES, signal } = {}) {
+  async function readWithinBudget(read, signal) {
+    while (activeReads.size >= CONCURRENT_SHARDS) {
+      signal?.throwIfAborted();
+      await Promise.race(activeReads);
+    }
+    signal?.throwIfAborted();
+    const operation = read();
+    const done = operation.then(() => {}, () => {});
+    activeReads.add(done);
+    peakActiveReads = Math.max(peakActiveReads, activeReads.size);
+    try {
+      return await operation;
+    } finally {
+      activeReads.delete(done);
+    }
+  }
+
+  async function makePlan({ crs, center, width = MAX_WINDOW_METRES, signal } = {}) {
     signal?.throwIfAborted();
     need(CRS.has(crs) && Number.isFinite(width) && width > 0 && width <= MAX_WINDOW_METRES, 'unsupported window');
     const wanted = regionalWindow(center, { pitch: PITCH, width, maxTiles: MAX_CELL_COUNT });
     const selectedColumns = [...new Set(wanted.map(tile => tile.i))].filter(i => columns.has(crs + '/' + i));
     const loaded = new Map(await readBatches(selectedColumns, async (i, activeSignal) => {
-      const bytes = await fetchShard(columns.get(crs + '/' + i), activeSignal);
-      return [i, parseColumn(bytes, { crs, i }, repositories)];
+      const key = crs + '/' + i;
+      const cached = columnCache.get(key);
+      if (cached) return [i, cached];
+      const entry = columns.get(key);
+      const bytes = await readWithinBudget(() => fetchShard(entry, activeSignal), activeSignal);
+      activeSignal.throwIfAborted();
+      const column = parseColumn(bytes, { crs, i }, repositories);
+      columnCache.set(key, column, bytes.length * 3 + 65_536);
+      return [i, column];
     }, signal));
 
     const cells = [];
@@ -199,32 +272,105 @@ export async function openCc001Federation({
     return plan;
   }
 
-  async function* readCells(plan, { signal, order } = {}) {
+  function orderedCells(plan, order) {
     need(plans.has(plan), 'foreign or invalid window plan');
     const ordered = order ? order(plan.cells) : plan.cells;
     need(Array.isArray(ordered) && ordered.length === plan.cells.length, 'cell order must preserve exact selection');
     const allowed = new Map(plan.cells.map(cell => [cellKey(cell.i, cell.j), cell]));
-    const cells = ordered.map(cell => {
+    return ordered.map(cell => {
       const key = cellKey(cell?.i, cell?.j);
       const match = allowed.get(key);
       need(match && match.crs === cell.crs, 'duplicate or foreign ordered cell');
       allowed.delete(key);
       return match;
     });
-    for (const cell of cells) {
-      signal?.throwIfAborted();
-      const records = (await readBatches(cell.parts, async (part, activeSignal) => {
+  }
+
+  async function loadCell(cell, key, signal) {
+    let rows = 0;
+    const records = (await readBatches(cell.parts, async (part, activeSignal) => {
+      return await readWithinBudget(async () => {
         const bytes = await fetchShard(part, activeSignal);
-        return decodePart(bytes, { signal: activeSignal });
-      }, signal)).flat();
-      signal?.throwIfAborted();
-      validateRecords(records, cell);
-      yield { ...cell, records };
+        const decoded = await decodePart(bytes, { signal: activeSignal });
+        rows += decoded.length;
+        need(rows <= MAX_CELL_ROWS, 'cell row budget exceeded');
+        return decoded;
+      }, activeSignal);
+    }, signal)).flat();
+    signal?.throwIfAborted();
+    const estimatedBytes = validateRecords(records, cell);
+    Object.freeze(records);
+    cellCache.set(key, records, estimatedBytes, records.length);
+    return records;
+  }
+
+  async function planWindow(options) {
+    foregroundCalls++;
+    background?.abort();
+    try {
+      return await makePlan(options);
+    } finally {
+      foregroundCalls--;
+    }
+  }
+
+  async function* readCells(plan, { signal, order } = {}) {
+    foregroundCalls++;
+    background?.abort();
+    try {
+      for (const cell of orderedCells(plan, order)) {
+        signal?.throwIfAborted();
+        const key = cell.crs + '/' + cellKey(cell.i, cell.j);
+        const records = cellCache.get(key) ?? await loadCell(cell, key, signal);
+        yield { ...cell, records };
+      }
+    } finally {
+      foregroundCalls--;
+    }
+  }
+
+  // Caller updates the moving AOI and supplies a Kuiper or forward-corridor order.
+  async function prefetchWindow({ crs, center, width = PREFETCH_WIDTH, signal } = {}, { order } = {}) {
+    signal?.throwIfAborted();
+    need(width <= PREFETCH_WIDTH, 'prefetch exceeds 10 km window');
+    if (foregroundCalls) return { status: 'deferred', plannedCells: 0, warmedCells: 0, fetchedBytes: 0 };
+    background?.abort();
+    const request = new AbortController();
+    background = request;
+    const activeSignal = signal ? AbortSignal.any([signal, request.signal]) : request.signal;
+    let plannedCells = 0;
+    let warmedCells = 0;
+    let fetchedBytes = 0;
+    try {
+      const plan = await makePlan({ crs, center, width, signal: activeSignal });
+      plannedCells = plan.cells.length;
+      for (const cell of orderedCells(plan, order)) {
+        activeSignal.throwIfAborted();
+        if (isQuarantinedCell(crs, cell.i, cell.j)) continue;
+        const key = crs + '/' + cellKey(cell.i, cell.j);
+        if (cellCache.get(key)) continue;
+        if (fetchedBytes + cell.bytes > PREFETCH_BYTES) break;
+        fetchedBytes += cell.bytes;
+        await loadCell(cell, key, activeSignal);
+        warmedCells++;
+        // Give the UI an opportunity to process a new fix or stop action between cells.
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      activeSignal.throwIfAborted();
+      return { status: 'complete', plannedCells, warmedCells, fetchedBytes };
+    } catch (error) {
+      if (activeSignal.aborted) return { status: 'cancelled', plannedCells, warmedCells, fetchedBytes };
+      throw error;
+    } finally {
+      if (background === request) background = null;
     }
   }
 
   return Object.freeze({
-    generation: manifest.generation, revision: manifestEntry.sha256, planWindow, readCells, isQuarantinedCell,
+    generation: manifest.generation, revision: manifestEntry.sha256, planWindow, readCells, isQuarantinedCell, prefetchWindow,
+    cacheSnapshot: () => ({
+      cells: cellCache.snapshot(), columns: columnCache.snapshot(), activeReads: activeReads.size, peakActiveReads
+    }),
     async *openWindow(options) {
       yield* readCells(await planWindow(options), options);
     }
