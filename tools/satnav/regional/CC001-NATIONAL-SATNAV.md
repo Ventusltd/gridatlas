@@ -22,6 +22,17 @@ The manifest and coordinate-column indexes are verified before an exact VEDIC wi
 
 A route request uses at most a 30 km square. It starts with a square around the endpoints with 128 m of padding on each side to keep dense local routes within the record limit. If topology, snapping or route containment requires more room, the provider retries with one cell of padding on each side. Each attempt verifies complete cells and enforces the record budget. Very dense requested areas, unresolved OSM restrictions, ambiguous node snaps, and paths outside the admitted window can return a terminal result. The producer's OSGB36 fallback uses a seven-parameter datum transform, and the tests compare both projected CRSs against its PyProj controls. The admission check does not certify access or full coverage. GitHub receives the identifiers of requested column and cell objects, which disclose the approximate requested area. Origin and destination coordinates are used in the client and are not submitted to a routing service.
 
+## Native walking preview
+
+From a full GridAtlas checkout, build and serve the preview locally.
+
+```sh
+node tools/satnav/regional/cc001-native-preview.mjs
+node tools/satnav/serve.mjs 8873
+```
+
+Open `http://127.0.0.1:8873/atlas/v/cc001-national-satnav-preview/?routing-pilot=cc001` for EPSG:27700. Add `&cc001-crs=EPSG%3A2157` for Northern Ireland. Select one destination and Walking in the existing SatNav controls. The preview reuses the current map, route layer, GPS watch and recovery controller. It labels candidate paths with OpenStreetMap attribution and unverified coverage and access. The build writes its own preview directory and leaves the published composition untouched.
+
 ## Inherited sources
 
 - Kuiper placement formula and the published comparison of the integer phase and Vogel construction. [Algorithm](https://github.com/Ventusltd/kuiper-belt/blob/b243e38d4964557458fcaf636fd8d49c799f91a6/index.html#L250-L251)
