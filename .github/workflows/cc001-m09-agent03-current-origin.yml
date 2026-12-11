@@ -1,0 +1,116 @@
+name: CC001 milestone 09 current-origin Chromium verification
+on:
+  push:
+    branches: [engineering/cc001-m09-agent03-current-origin]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Inherited recovery tests
+        run: node tools/satnav/line/orient16-recovery-safe.test.mjs
+      - name: Generate pinned native preview and trace harness
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git status --short
+          node tools/satnav/regional/cc001-native-preview.mjs
+          curl -fsSL --retry 1 'https://raw.githubusercontent.com/Ventusltd/neural-link-between-agents/59d5bbd770b96b7d7310ae8b499355933a655e85/SESSIONS/2026-12-07-CC001-ROAD-SIX/federation-evidence-20261211/native/native-compose-proof.mjs' -o /tmp/native-compose-proof.mjs
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('/tmp/native-compose-proof.mjs').read_text()
+          s=s[:s.index('const cases = await Promise.all')]
+          s+=r'''
+          const receipt={gridatlasCommit:pin,manifestSha,generatedPreviewSha256:Object.fromEntries([...previewFiles].map(([file,bytes])=>[file,createHash('sha256').update(bytes).digest('hex')])),trace:[],status:'UNVERIFIED'};
+          const old=[-1.2397397,51.7654385],target1=[-1.2388289,51.7652591],fresh=[-0.1259363,53.5402844],target2=[-0.1268648,53.5405183];
+          const browser=await playwright.chromium.launch();
+          const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
+          receipt.browser=browser.version();
+          const errors=[];page.on('pageerror',e=>errors.push(e.message));
+          try {
+            await page.addInitScript(gpsSpy);
+            await page.route('**/tools/satnav/line/orient16-recovery-safe.mjs',async route=>{
+              const response=await route.fetch(), source=await response.text();
+              const exact=(before,after)=>{assert.equal(body.split(before).length,2,before);body=body.replace(before,after);};
+              let body=source;
+              const hash=s=>createHash('sha256').update(s).digest('hex');
+              assert.equal(source,(await gitContent('tools/satnav/line/orient16-recovery-safe.mjs')).toString('utf8'));
+              exact('export function createRecovery','const trace=(event,data={})=>{(globalThis.__m08trace??=[]).push({event,at:Date.now(),...data});};\nexport function createRecovery');
+              exact('revision++;invalidate(\'ready\');','trace(\'setJourney\',{target:t,revision:revision+1});revision++;invalidate(\'ready\');');
+              exact("active=true;status='waiting-gps';","trace('start',{retained:fix,revision});active=true;status='waiting-gps';");
+              exact("function stop(){active=false;","function stop(){trace('stop',{retained:fix,revision});active=false;");
+              exact('const current=()=>pending===job','trace(\'request-assembled\',{origin:req.origin,target:req.target,revision:req.revision,requestId:req.requestId});\n  const current=()=>pending===job');
+              exact('if(current())return provider(req);','if(current()){trace(\'provider-invoked\',{origin:req.origin,target:req.target,revision:req.revision,requestId:req.requestId});return provider(req);}');
+              exact('last=f.timestampMs;fix={...f};','last=f.timestampMs;fix={...f};trace(\'fix-accepted\',{fix,revision});');
+              receipt.overlay={originalSha256:hash(source),observedSha256:hash(body)};
+              await route.fulfill({response,body});
+            });
+            await page.goto(startUrl+'&cc001-crs=EPSG%3A27700',{waitUntil:'domcontentloaded',timeout:90000});
+            await wait(page,mapReadiness,undefined,120000);
+            if(!await page.locator('#satnav-compact').isVisible())await page.locator('#satnav-toggle').tap();
+            await page.locator('#satnav-walk-mode').selectOption('walking');
+            const start=page.locator('#satnav-walk-start'),stop=page.locator('#satnav-walk-stop');
+            const plan=points=>page.evaluate(p=>document.querySelector('#satnav-compact').satnavSurvey.replacePlan(p),points);
+            const emit=p=>page.evaluate(p=>window.__lineGpsTest.emit(p,4),p);
+            await plan([old,target1]);await start.tap();
+            await page.evaluate(p=>{const send=()=>window.__lineGpsTest.emit(p,4);send();window.__m08timer=setInterval(send,600);},old);
+            try{await wait(page,()=>document.querySelector('#satnav-walk-guidance').textContent.includes('remaining'),undefined,16000);}
+            finally{await page.evaluate(()=>clearInterval(window.__m08timer));}
+            const first=await page.evaluate(currentState);
+            assert.equal(first.canvases,1);assert.equal(first.features.length,1);
+            assert.deepEqual(first.features[0].geometry.coordinates[0],old);
+            assert.deepEqual(first.features[0].geometry.coordinates.at(-1),target1);
+            receipt.first=first;
+            await emit(old);
+            await stop.tap();
+            await wait(page,()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getSource('satnav-active-walking-route').serialize().data.features.length===0);
+            await plan([fresh,target2]);await start.tap();await emit(fresh);
+            await wait(page,t=>(window.__m08trace??=[]).some(e=>e.event==='provider-invoked'&&JSON.stringify(e.target)===JSON.stringify(t)),target2,5000);
+            receipt.trace=await page.evaluate(()=>window.__m08trace??[]);
+            receipt.second=await page.evaluate(currentState);
+            assert.deepEqual(receipt.second.gps.starts,[1,2]);assert.deepEqual(receipt.second.gps.stops,[1]);
+            const second=receipt.trace.find(e=>e.event==='provider-invoked'&&JSON.stringify(e.target)===JSON.stringify(target2));
+            const oldAccepted=receipt.trace.filter(e=>e.event==='fix-accepted'&&e.revision<second.revision).at(-1);
+            const newAccepted=receipt.trace.find(e=>e.event==='fix-accepted'&&e.revision===second.revision);
+            assert.deepEqual([oldAccepted.fix.longitude,oldAccepted.fix.latitude],old);
+            assert.deepEqual([newAccepted.fix.longitude,newAccepted.fix.latitude],fresh);
+            receipt.classification=JSON.stringify(second.origin)===JSON.stringify(old)?'old':JSON.stringify(second.origin)===JSON.stringify(fresh)?'new':'neither';
+            assert.equal(receipt.classification,'new','Second journey must use current GPS origin');
+              const assembled=receipt.trace.find(e=>e.event==='request-assembled'&&e.requestId===second.requestId&&e.revision===second.revision);
+              assert.deepEqual(assembled.origin,fresh);
+              assert.ok(receipt.trace.indexOf(newAccepted)<receipt.trace.indexOf(assembled),'Fix accepted before request assembly');
+              assert.ok(receipt.trace.indexOf(assembled)<receipt.trace.indexOf(second),'Request assembled before provider invocation');
+              assert.deepEqual(errors,[]);
+              receipt.status='OBSERVED';
+          } catch(e){receipt.error=String(e);}
+          finally {
+            receipt.trace=await page.evaluate(()=>window.__m08trace??[]).catch(()=>receipt.trace);
+            receipt.pageErrors=errors;
+            await browser.close();await new Promise(resolve=>server.close(resolve));
+            await writeFile(out,JSON.stringify(receipt,null,2)+'\n');console.log(JSON.stringify(receipt,null,2));
+          }
+          if(receipt.status!=='OBSERVED')process.exitCode=1;
+          '''
+          Path('/tmp/m09-origin-trace.mjs').write_text(s)
+          PY
+          node --check /tmp/m09-origin-trace.mjs
+      - name: Observe two same-page walking journeys
+        run: node /tmp/m09-origin-trace.mjs "$PWD" "$GITHUB_SHA" /tmp/m09-origin-receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cc001-m09-origin-receipt
+          path: /tmp/m09-origin-receipt.json
+          if-no-files-found: warn

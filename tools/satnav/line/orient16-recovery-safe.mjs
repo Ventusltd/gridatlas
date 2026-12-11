@@ -32,7 +32,23 @@ export function createRecovery({maths,provider=null,clock=Date.now,timeoutMs=800
   // Explicit mode selection is required. Existing fix and camera pause are retained.
   return snapshot();
  }
- function start(){if(!target)return snapshot();active=true;status='waiting-gps';return tick();}
+ function start(sample){
+  if(!target)return snapshot();
+  active=true;status='waiting-gps';
+  // Explicit priming never falls back to a previous journey's observation.
+  // No-argument callers retain the original contract.
+  if(arguments.length===0)return tick();
+  const previous=fix;
+  fix=null;
+  // The camera can legitimately supply the same accepted observation when
+  // starting a different destination. Never accept a conflicting duplicate.
+  if(previous&&sample?.timestampMs===last&&
+     sample.longitude===previous.longitude&&sample.latitude===previous.latitude&&sample.accuracyM===previous.accuracyM){
+   fix={...sample};
+   return tick();
+  }
+  return ingest(sample);
+ }
  function stop(){active=false;invalidate('stopped');return snapshot();}
  function pause(){paused=true;return snapshot();}
  function resume(){paused=false;return snapshot();}

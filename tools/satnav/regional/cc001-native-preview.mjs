@@ -36,9 +36,16 @@ const configured = replaceOnce(source,
     } : pilot === 'oxford' ? createSnapshotProvider({maths:api.maths}) : null;
     const unsupported = () => mode.value !== 'direct' && !(routed() && provider && (!national || mode.value === 'walking'));`);
 
-const walk = replaceOnce(configured,
+const labelled = replaceOnce(configured,
   `+' · Oxford pilot · '+snapshot.attribution;`,
   `+(national ? ' · CC-001 walking pilot · OpenStreetMap contributors · ODbL 1.0 · coverage and access unverified' : ' · Oxford pilot · '+snapshot.attribution);`);
+
+// The live cartridge is immutable; adapt only the generated national preview.
+const walk = replaceOnce(labelled,
+  `      if(!recovery.snapshot().active)recovery.start();
+      recovery.ingest(sample);`,
+  `      if(!recovery.snapshot().active)recovery.start(sample);
+      else recovery.ingest(sample);`);
 
 const relative = path => {
   assert.ok(path.startsWith('./'), 'The preview expects an Atlas-relative path');
