@@ -51,6 +51,7 @@ try{
   await control.setChecked(wanted);
  };
  const select=async(wanted)=>{await open();await setControl(national,wanted);await close();};
+ const memoryFailures=[];
  const pssLimitKiB=192*1024; // provisional incremental CI envelope, not a phone guarantee
  for(const [name,position] of [['Lincolnshire',[-0.3,53.12]],['London',[-0.1278,51.5074]]]){
   await page.evaluate(p=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();map.jumpTo({center:p,zoom:13,bearing:0,pitch:0});},position);
@@ -94,7 +95,7 @@ try{
   await sleep(4000);const after5s=browserPss();
   clearInterval(timer);timer=undefined;
   console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak,after1s,after5s,peakIncrease:peak-before,retainedIncrease5s:after5s-before,limit:pssLimitKiB,selectedWay:pos.id}));
-  assert.ok(peak-before<=pssLimitKiB,'browser process tree exceeded the provisional incremental memory envelope');
+  if(peak-before>pssLimitKiB)memoryFailures.push({name,peakIncrease:peak-before});
  }
  const after=await page.evaluate(ids=>{
   const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
@@ -112,6 +113,7 @@ try{
   await setControl(legacy,checked);
  }
  assert.deepEqual(pageErrors,[]);
+ assert.deepEqual(memoryFailures,[],'browser process tree exceeded the provisional incremental memory envelope');
 } catch(error) {
  const state=await page.evaluate(()=>({status:window.__RN08_ROADS__,router:document.body?.dataset.gridatlasRouter,text:document.querySelector('#gridatlas-loader')?.textContent?.slice(0,320),layers:Array.from(document.querySelectorAll('#scada-ui-container input[data-layer-id]')).length,hasMenu:!!document.querySelector('#gridatlas-menu-bar')})).catch(()=>null);
  console.error(JSON.stringify({engine,state,diagnostics}));

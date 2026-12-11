@@ -9,6 +9,51 @@ const manifest = Object.freeze({
 const highway = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|track|footway|path|cycleway|pedestrian|steps|bridleway|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$/;
 const check=(ok,msg)=>{if(!ok)throw new Error('National Roads: '+msg)};
 const valid=pt=>Array.isArray(pt)&&pt.length===2&&pt.every(Number.isFinite);
+// Store canonical UTF-8 bytes in bounded slabs. Retaining decoder strings
+// can pin whole Parquet pages; indexed offsets keep exact duplicate checks
+// without keeping decoded row objects or their backing strings alive.
+function recordStore(){
+ const blockSize=1<<20,maxBytes=64*blockSize;
+ const encoder=new TextEncoder(),decoder=new TextDecoder();
+ const offsets=new Uint32Array(400_000),lengths=new Uint32Array(400_000);
+ const blocks=[];
+ let total=0,next=0;
+ function visit(offset,length,fn){
+  let done=0;
+  while(done<length){
+   const slot=Math.floor(offset/blockSize),start=offset%blockSize;
+   const size=Math.min(length-done,blockSize-start);
+   if(fn(slot,start,size,done)===false)return false;
+   offset+=size;done+=size;
+  }
+  return true;
+ }
+ return {
+  put(value){
+   const bytes=encoder.encode(value),offset=total;
+   check(total+bytes.length<=maxBytes && next<offsets.length,'canonical UTF-8 byte budget exceeded');
+   visit(offset,bytes.length,(slot,start,size,done)=>{
+    (blocks[slot]??=new Uint8Array(blockSize)).set(bytes.subarray(done,done+size),start);
+   });
+   const id=next++;offsets[id]=offset;lengths[id]=bytes.length;total+=bytes.length;
+   return id;
+  },
+  equal(id,value){
+   const bytes=encoder.encode(value);
+   return lengths[id]===bytes.length&&visit(offsets[id],bytes.length,(slot,start,size,done)=>{
+    for(let i=0;i<size;i++)if(blocks[slot][start+i]!==bytes[done+i])return false;
+   });
+  },
+  text(id){
+   const offset=offsets[id],length=lengths[id],start=offset%blockSize;
+   if(start+length<=blockSize)return decoder.decode(blocks[Math.floor(offset/blockSize)].subarray(start,start+length));
+   const bytes=new Uint8Array(length);
+   visit(offset,length,(slot,start,size,done)=>bytes.set(blocks[slot].subarray(start,start+size),done));
+   return decoder.decode(bytes);
+  }
+ };
+}
+
 // Liang–Barsky clipping in the producer CRS; preserve the original way ID.
 function clip(a,b,lo,hi){
  let t0=0,t1=1;
@@ -29,24 +74,28 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
  const plan=await federation.planWindow({crs,center,width:5000,signal});
  check(plan.bytes<=16_000_000,'compressed window budget exceeded');
  onProgress({phase:'planned',bytes:plan.bytes,cells:plan.cells.length});
- const nodes=new Map(),ways=new Map(),seen=new Set(),pending=new Set();
+ const nodes=new Map(),ways=new Map(),seen=new Set(),pending=new Set(),records=recordStore();
  const lo=center.map(x=>x-2500),hi=center.map(x=>x+2500);
  const features=[];
  let rows=0,chars=0,unresolved=0,vertices=0;
  // Each cell normally carries all of its way references. Keep exact source
  // strings for cross-cell integrity, but discard decoded/projection scratch
  // after every cell. Revisit only ways whose references arrive in later cells.
- function render(id,cache){
+ function render(id,cache,localNodes=new Map(),json=records.text(ways.get(id))){
   signal?.throwIfAborted();
-  const w=JSON.parse(ways.get(id));check(w.id===id,'invalid way ID');
+  const w=JSON.parse(json);check(w.id===id,'invalid way ID');
   const tags=w.tags||{};
   if(!highway.test(tags.highway||''))return true;
   if(!Array.isArray(w.nodes)||w.nodes.length<2||w.nodes.some(n=>!nodes.has(n)))return false;
   function xy(nodeId){
    if(!cache.has(nodeId)){
-    const n=JSON.parse(nodes.get(nodeId));
-    check(n.id===nodeId&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
-    const point=project(crs,[n.lon,n.lat]);
+    let ll=localNodes.get(nodeId);
+    if(!ll){
+     const n=JSON.parse(records.text(nodes.get(nodeId)));
+     check(n.id===nodeId&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
+     ll=[n.lon,n.lat];
+    }
+    const point=project(crs,ll);
     check(valid(point),'projection failed');
     cache.set(nodeId,point);
    }
@@ -77,21 +126,21 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
  for await(const cell of federation.readCells(plan,{signal,order:cells=>kuiperFetchOrder(cells,center)})){
   signal?.throwIfAborted();
   const key=cell.i+'/'+cell.j;check(!seen.has(key),'duplicate cell');seen.add(key);
-  const addedWays=[];
+  const addedWays=[],localNodes=new Map();
   for(const row of cell.records){
    if(++rows>400000||(chars+=row.record_json.length)>40_000_000)throw new Error('National Roads: decoded input budget exceeded');
    if(row.record_type!=='nodes'&&row.record_type!=='ways')continue;
    const dest=row.record_type==='nodes'?nodes:ways,old=dest.get(row.osm_id);
-   check(old===undefined||old===row.record_json,'conflicting record bytes');
-   if(old!==undefined)continue;
+   check(old===undefined||records.equal(old,row.record_json),'conflicting record bytes');
    if(row.record_type==='nodes'){
     const n=JSON.parse(row.record_json);
     check(n.id===row.osm_id&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
-   }else addedWays.push(row.osm_id);
-   dest.set(row.osm_id,row.record_json);
+    localNodes.set(row.osm_id,[n.lon,n.lat]);
+   }else if(old===undefined)addedWays.push([row.osm_id,row.record_json]);
+   if(old===undefined)dest.set(row.osm_id,records.put(row.record_json));
   }
   const projected=new Map();
-  for(const id of addedWays)if(!render(id,projected))pending.add(id);
+  for(const [id,json] of addedWays)if(!render(id,projected,localNodes,json))pending.add(id);
   onProgress({phase:'decoding',bytes:plan.bytes,cells:seen.size,rows,chars});
  }
  check(seen.size===plan.cells.length,'incomplete cell acquisition');
@@ -100,7 +149,7 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
  return {collection:{type:'FeatureCollection',features},metrics:{bytes:plan.bytes,rows,chars,vertices,features:features.length,unresolved,missing:plan.missingCells.length,affected:plan.affectedCells.length}};
 }
 export async function loadNationalRoads({longitude,latitude,crs='EPSG:27700',signal,onProgress}){
- const {default:proj4}=await (typeof window==='undefined' ? import('proj4') : import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm'));
+ const {default:proj4}=await (typeof process!=='undefined'&&process.versions?.node ? import('proj4') : import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm'));
  const project=createCc001Projector(proj4);
  // Invert with the same CRS definition used to produce the coordinates.
  const defs={

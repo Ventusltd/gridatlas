@@ -19,24 +19,44 @@ replace('    const GRID_CONFIG = deepFreeze(config);',`    const national = conf
     if(!national) throw new Error('Highway Infrastructure missing');
     national.layers.push({id:'national_roads',label:'National Roads (5 × 5 km)',color:'#ffcc66',type:'line',width:2,url:'',preload:false});
     const GRID_CONFIG = deepFreeze(config);
-    let rn08Request;
+    let rn08Request, rn08LayerUrl;
+    function rn09ReadWindow(input,request){
+      const worker=new Worker(new URL('tools/satnav/regional/cc001-national-roads.worker.mjs',new URL('../../../',location.href)),{type:'module'});
+      return new Promise((resolve,reject)=>{
+        const signal=request.signal;
+        const finish=(callback,value)=>{
+          signal.removeEventListener('abort',cancel);
+          worker.terminate();
+          callback(value);
+        };
+        const cancel=()=>finish(reject,signal.reason);
+        signal.addEventListener('abort',cancel,{once:true});
+        worker.onerror=e=>finish(reject,new Error(e.message||'National Roads worker failed'));
+        worker.onmessage=({data})=>{
+          if(data.progress){if(rn08Request===request)window.__RN08_ROADS__=data.progress;return}
+          if(data.error)finish(reject,new Error(data.error));
+          else finish(resolve,data);
+        };
+        worker.postMessage(input);
+      });
+    }
     async function rn08Toggle(visible){
       rn08Request?.abort(); rn08Request=undefined;
       const source=map.getSource('src-national_roads');
       if(!source)return;
       source.setData({type:'FeatureCollection',features:[]});
+      if(rn08LayerUrl){URL.revokeObjectURL(rn08LayerUrl);rn08LayerUrl=null}
       if(!visible){updateUIState('national_roads','WAIT');return}
       const request=new AbortController();rn08Request=request;
       updateUIState('national_roads','LOAD');
       window.__RN08_ROADS__={phase:'loading'};
       const point=map.getCenter();
       try{
-        const root=new URL('../../../',location.href);
-        const {loadNationalRoads}=await import(new URL('tools/satnav/regional/cc001-national-roads-layer.mjs',root));
         const started=performance.now();
-        const result=await loadNationalRoads({longitude:point.lng,latitude:point.lat,crs:new URLSearchParams(location.search).get('cc001-crs')||'EPSG:27700',signal:request.signal,onProgress:p=>{if(rn08Request===request)window.__RN08_ROADS__=p}});
+        const result=await rn09ReadWindow({longitude:point.lng,latitude:point.lat,crs:new URLSearchParams(location.search).get('cc001-crs')||'EPSG:27700'},request);
         if(rn08Request!==request||request.signal.aborted)return;
-        source.setData(result.collection);
+        rn08LayerUrl=URL.createObjectURL(result.blob);
+        source.setData(rn08LayerUrl);
         const submittedAt=performance.now();
         window.__RN08_ROADS__={phase:'ready',...result.metrics,submittedAt,loadAndSubmitMs:submittedAt-started};
         updateUIState('national_roads',result.metrics.missing||result.metrics.affected||result.metrics.unresolved?'PARTIAL':result.metrics.features?'OK':'EMPTY');
