@@ -1,0 +1,42 @@
+name: CC001 M10 permanent origin regression
+on:
+  push:
+    branches: [engineering/cc001-m10-agent05-origin-regression]
+  pull_request:
+    paths:
+      - 'tools/satnav/line/**'
+      - 'tools/satnav/regional/cc001-native-preview.mjs'
+      - '.github/workflows/cc001-m10-origin-regression.yml'
+permissions:
+  contents: read
+jobs:
+  origin-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact checkout and permanent tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node tools/satnav/line/orient16-recovery-safe.test.mjs
+      - name: Prove regression rejects original controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -R tools/satnav/line "$tmp/line"
+          git show aa537769c794772c28d68fa478f34af845ef1cdd:tools/satnav/line/orient16-recovery-safe.mjs > "$tmp/line/orient16-recovery-safe.mjs"
+          if node "$tmp/line/orient16-recovery-safe.test.mjs" > "$tmp/negative.log" 2>&1; then
+            echo "ERROR: original defect escaped regression"; exit 1
+          fi
+          cat "$tmp/negative.log"
+          grep -F 'walking/fresh first provider origin' "$tmp/negative.log"
+          echo "PASS: original controller rejected specifically for stale first provider origin"
