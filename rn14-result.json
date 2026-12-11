@@ -1,0 +1,467 @@
+{
+  "tools": "GridAtlas walking compiler + routeCandidate",
+  "scope": "offline, no browser PSS or physical navigation",
+  "candidate": "128 m gzip directed edge chunks, conservative AABB of 200 m point buffer and 100 m route buffer, original weights and forbidden turns",
+  "from": "10979651333",
+  "wrongWay": "220019919",
+  "wrongNode": "2725915874",
+  "to": "10996431851",
+  "fromXY": [
+    530364.0920060907,
+    180297.44729539292
+  ],
+  "wrongXY": [
+    530337.8355756106,
+    180304.7747726536
+  ],
+  "toXY": [
+    530983.7818796078,
+    180462.63350712357
+  ],
+  "fullPlanM": 832.284,
+  "fullRerouteM": 830.491,
+  "plannedEdgeIds": [
+    "220019919:2:1",
+    "140340864:5:-1",
+    "140340864:4:-1",
+    "140340864:3:-1",
+    "4254122:1:1",
+    "151744359:1:1",
+    "4254123:1:1",
+    "4254123:2:1",
+    "859263783:2:-1",
+    "859263783:1:-1",
+    "50149963:6:-1",
+    "50149963:5:-1",
+    "50149963:4:-1",
+    "50149963:3:-1",
+    "50149963:2:-1",
+    "50149963:1:-1",
+    "4338129:1:1",
+    "4338129:2:1",
+    "4338129:3:1",
+    "4338129:4:1",
+    "4338129:5:1",
+    "4338129:6:1",
+    "4338129:7:1",
+    "4338129:8:1",
+    "4338129:9:1",
+    "4338129:10:1",
+    "4338129:11:1",
+    "4338129:12:1",
+    "4338129:13:1",
+    "4338129:14:1",
+    "4338129:15:1",
+    "1184112643:1:1",
+    "1184112644:1:1"
+  ],
+  "rerouteEdgeIds": [
+    "220019919:3:-1",
+    "140340864:5:-1",
+    "140340864:4:-1",
+    "140340864:3:-1",
+    "4254122:1:1",
+    "151744359:1:1",
+    "4254123:1:1",
+    "4254123:2:1",
+    "859263783:2:-1",
+    "859263783:1:-1",
+    "50149963:6:-1",
+    "50149963:5:-1",
+    "50149963:4:-1",
+    "50149963:3:-1",
+    "50149963:2:-1",
+    "50149963:1:-1",
+    "4338129:1:1",
+    "4338129:2:1",
+    "4338129:3:1",
+    "4338129:4:1",
+    "4338129:5:1",
+    "4338129:6:1",
+    "4338129:7:1",
+    "4338129:8:1",
+    "4338129:9:1",
+    "4338129:10:1",
+    "4338129:11:1",
+    "4338129:12:1",
+    "4338129:13:1",
+    "4338129:14:1",
+    "4338129:15:1",
+    "1184112643:1:1",
+    "1184112644:1:1"
+  ],
+  "drawOnly": {
+    "type": "Feature",
+    "properties": {},
+    "geometry": {
+      "type": "LineString",
+      "coordinates": [
+        [
+          -0.1230013,
+          51.5065801
+        ],
+        [
+          -0.1232006,
+          51.50662
+        ],
+        [
+          -0.1231574,
+          51.5067056
+        ],
+        [
+          -0.123151,
+          51.5067223
+        ],
+        [
+          -0.1231359,
+          51.5067621
+        ],
+        [
+          -0.1228616,
+          51.5067215
+        ],
+        [
+          -0.1225736,
+          51.5066531
+        ],
+        [
+          -0.1184063,
+          51.5053592
+        ],
+        [
+          -0.1183773,
+          51.5053927
+        ],
+        [
+          -0.1183699,
+          51.5054038
+        ],
+        [
+          -0.1184299,
+          51.5054228
+        ],
+        [
+          -0.1184198,
+          51.5054361
+        ],
+        [
+          -0.1181952,
+          51.5057238
+        ],
+        [
+          -0.1181705,
+          51.5057548
+        ],
+        [
+          -0.1181225,
+          51.5058135
+        ],
+        [
+          -0.1180429,
+          51.5059196
+        ],
+        [
+          -0.1179752,
+          51.5059572
+        ],
+        [
+          -0.1177227,
+          51.5061224
+        ],
+        [
+          -0.117481,
+          51.506356
+        ],
+        [
+          -0.1173602,
+          51.5064729
+        ],
+        [
+          -0.1172433,
+          51.5065606
+        ],
+        [
+          -0.1171792,
+          51.5066037
+        ],
+        [
+          -0.117125,
+          51.5066411
+        ],
+        [
+          -0.1170153,
+          51.5067085
+        ],
+        [
+          -0.1165103,
+          51.5070166
+        ],
+        [
+          -0.1160568,
+          51.5072264
+        ],
+        [
+          -0.1160013,
+          51.5072521
+        ],
+        [
+          -0.1154951,
+          51.507452
+        ],
+        [
+          -0.1153264,
+          51.5075223
+        ],
+        [
+          -0.1151714,
+          51.5075664
+        ],
+        [
+          -0.1142573,
+          51.5078265
+        ],
+        [
+          -0.1141418,
+          51.507848
+        ],
+        [
+          -0.1141589,
+          51.5078863
+        ],
+        [
+          -0.1140162,
+          51.5079214
+        ]
+      ]
+    }
+  },
+  "cells": [
+    {
+      "i": 258,
+      "j": 87,
+      "bytes": 467512,
+      "files": [
+        {
+          "sha256": "8eaa1d02e36fc487b781015fa08e730081a89f45cde3e45372d173fb8d4412a6",
+          "bytes": 106972,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/87/part-00000.parquet"
+        },
+        {
+          "sha256": "a76a8b8a844074a5762e6f1394768483d98b764a92b8bceb801958834fb36192",
+          "bytes": 154504,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/87/part-00001.parquet"
+        },
+        {
+          "sha256": "64baf74b14f136b211e44bc5e46d9e86e3f17f71a3708e8877f91e7566fca2a5",
+          "bytes": 206036,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/87/part-00002.parquet"
+        }
+      ],
+      "sha256": "deb86ca64d0261310aff8418b9b0d57b01c0f88a2640c270ff90e8105f4a647a",
+      "rows": 19160
+    },
+    {
+      "i": 258,
+      "j": 88,
+      "bytes": 881739,
+      "files": [
+        {
+          "sha256": "fcfeff854f3a4df1daa88cae776bd4c081276a13c0ea50c7836e8c2e39c0f12d",
+          "bytes": 67442,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/88/part-00000.parquet"
+        },
+        {
+          "sha256": "3b45ed9291c0a7854f620202ac85ba78a912e58aaa3004266225ca5204ca71df",
+          "bytes": 153456,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/88/part-00001.parquet"
+        },
+        {
+          "sha256": "3e91fee225b8b4bcee78c37855457ce14a3c744b93270f73b2c959553488782f",
+          "bytes": 133418,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/88/part-00002.parquet"
+        },
+        {
+          "sha256": "0f332f72805c3f686648df34aa5a468ca6e237a7d2b236c6c2ed7ed65375c8c0",
+          "bytes": 260650,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/88/part-00003.parquet"
+        },
+        {
+          "sha256": "46d995a9fe5348f93a5d80fa750216dd6b88a29e4eb0b7c8c05eeaacf81d532e",
+          "bytes": 266773,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/258/88/part-00004.parquet"
+        }
+      ],
+      "sha256": "76d3f10f3c641537530fe844d098151da266ee62d85dc34337cba3b388468f0d",
+      "rows": 36121
+    },
+    {
+      "i": 259,
+      "j": 87,
+      "bytes": 607735,
+      "files": [
+        {
+          "sha256": "bf10e6335c3a6c53a2754ad265a819ddb72ab37709e2dd6f89e86577e7ea4087",
+          "bytes": 24853,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/87/part-00000.parquet"
+        },
+        {
+          "sha256": "91c8edd419b77f9bf75a742083312dfcaeed347f804dc17af20a11b1a4dc553f",
+          "bytes": 144912,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/87/part-00001.parquet"
+        },
+        {
+          "sha256": "97fbbf0229b45b6e39598d22f2d43856d7c7214eb47d69b113bd62303deda069",
+          "bytes": 134662,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/87/part-00002.parquet"
+        },
+        {
+          "sha256": "37f56134eb8ec6238a314bce375d3c2fbc816f8fb51100793f1ff4768ce74886",
+          "bytes": 303308,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/87/part-00003.parquet"
+        }
+      ],
+      "sha256": "f4077f21b5a824acb2c5611b87450aab7436dee222fe7e4b218daf32c5104922",
+      "rows": 25037
+    },
+    {
+      "i": 259,
+      "j": 88,
+      "bytes": 786337,
+      "files": [
+        {
+          "sha256": "7fea5a992c5ca074034b46a54656dca24d3a65652bd957aaad33eec6832893ad",
+          "bytes": 16420,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/88/part-00000.parquet"
+        },
+        {
+          "sha256": "58b326351d7a68aea39a230bb81620b9370bed4a97a4263fc84a958c0bea92df",
+          "bytes": 149542,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/88/part-00001.parquet"
+        },
+        {
+          "sha256": "8ab5f7d4c31ee81ac8bf7fd9453828c3ef3fbfbb5748ab071df8703f11890f26",
+          "bytes": 138730,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/88/part-00002.parquet"
+        },
+        {
+          "sha256": "0860d778c08390e613529c176a1b6c049597b65e6980f7f592faa2e6ff4faf14",
+          "bytes": 260030,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/88/part-00003.parquet"
+        },
+        {
+          "sha256": "02f85c9110671a56c3e8af07983d78531f3b302930b8b42e804b1fc7f7b8598c",
+          "bytes": 221615,
+          "url": "https://raw.githubusercontent.com/Ventusltd/satnav-training3/0669fcfe3d673fd89b6ea62c280cf0a02a283f5f/data/cc001-road-federation/a9e6816c7a20/gb/259/88/part-00004.parquet"
+        }
+      ],
+      "sha256": "a1e1c9c502309686bbb21189424a2fd932d726661e36c6a351cd5593e536d978",
+      "rows": 31145
+    }
+  ],
+  "results": [
+    {
+      "radius": 50,
+      "coarse": {
+        "shards": 4,
+        "bytes": 2743323,
+        "rows": 111463
+      },
+      "sameEncodingCoarse": {
+        "shards": 4,
+        "bytes": 2362801,
+        "rows": 121453
+      },
+      "fine": {
+        "shards": 31,
+        "bytes": 52570,
+        "rows": 2692
+      },
+      "distinctWalkableWaysAfterTurn": 452,
+      "initialSnap": true,
+      "wrongTurnSnap": true,
+      "plannedM": 832.284,
+      "rerouteM": 830.491,
+      "rerouteMatchesBaseline": true,
+      "rerouteCrossesCoarseSeam": true,
+      "rerouteCrossesFineSeam": true
+    },
+    {
+      "radius": 100,
+      "coarse": {
+        "shards": 4,
+        "bytes": 2743323,
+        "rows": 111463
+      },
+      "sameEncodingCoarse": {
+        "shards": 4,
+        "bytes": 2362801,
+        "rows": 121453
+      },
+      "fine": {
+        "shards": 31,
+        "bytes": 52570,
+        "rows": 2692
+      },
+      "distinctWalkableWaysAfterTurn": 452,
+      "initialSnap": true,
+      "wrongTurnSnap": true,
+      "plannedM": 832.284,
+      "rerouteM": 830.491,
+      "rerouteMatchesBaseline": true,
+      "rerouteCrossesCoarseSeam": true,
+      "rerouteCrossesFineSeam": true
+    },
+    {
+      "radius": 200,
+      "coarse": {
+        "shards": 4,
+        "bytes": 2743323,
+        "rows": 111463
+      },
+      "sameEncodingCoarse": {
+        "shards": 4,
+        "bytes": 2362801,
+        "rows": 121453
+      },
+      "fine": {
+        "shards": 39,
+        "bytes": 82400,
+        "rows": 4250
+      },
+      "distinctWalkableWaysAfterTurn": 694,
+      "initialSnap": true,
+      "wrongTurnSnap": true,
+      "plannedM": 832.284,
+      "rerouteM": 830.491,
+      "rerouteMatchesBaseline": true,
+      "rerouteCrossesCoarseSeam": true,
+      "rerouteCrossesFineSeam": true
+    },
+    {
+      "radius": 300,
+      "coarse": {
+        "shards": 4,
+        "bytes": 2743323,
+        "rows": 111463
+      },
+      "sameEncodingCoarse": {
+        "shards": 4,
+        "bytes": 2362801,
+        "rows": 121453
+      },
+      "fine": {
+        "shards": 45,
+        "bytes": 99682,
+        "rows": 5168
+      },
+      "distinctWalkableWaysAfterTurn": 844,
+      "initialSnap": true,
+      "wrongTurnSnap": true,
+      "plannedM": 832.284,
+      "rerouteM": 830.491,
+      "rerouteMatchesBaseline": true,
+      "rerouteCrossesCoarseSeam": true,
+      "rerouteCrossesFineSeam": true
+    }
+  ]
+}
