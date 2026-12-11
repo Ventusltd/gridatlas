@@ -29,62 +29,74 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
  const plan=await federation.planWindow({crs,center,width:5000,signal});
  check(plan.bytes<=16_000_000,'compressed window budget exceeded');
  onProgress({phase:'planned',bytes:plan.bytes,cells:plan.cells.length});
- const nodes=new Map(),ways=new Map(),seen=new Set();
- let rows=0,chars=0;
+ const nodes=new Map(),ways=new Map(),seen=new Set(),pending=new Set();
+ const lo=center.map(x=>x-2500),hi=center.map(x=>x+2500);
+ const features=[];
+ let rows=0,chars=0,unresolved=0,vertices=0;
+ // Each cell normally carries all of its way references. Keep exact source
+ // strings for cross-cell integrity, but discard decoded/projection scratch
+ // after every cell. Revisit only ways whose references arrive in later cells.
+ function render(id,cache){
+  signal?.throwIfAborted();
+  const w=JSON.parse(ways.get(id));check(w.id===id,'invalid way ID');
+  const tags=w.tags||{};
+  if(!highway.test(tags.highway||''))return true;
+  if(!Array.isArray(w.nodes)||w.nodes.length<2||w.nodes.some(n=>!nodes.has(n)))return false;
+  function xy(nodeId){
+   if(!cache.has(nodeId)){
+    const n=JSON.parse(nodes.get(nodeId));
+    check(n.id===nodeId&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
+    const point=project(crs,[n.lon,n.lat]);
+    check(valid(point),'projection failed');
+    cache.set(nodeId,point);
+   }
+   return cache.get(nodeId);
+  }
+  const lines=[];let previous=null,endNode=null;
+  for(let k=1;k<w.nodes.length;k++){
+   const from=w.nodes[k-1],to=w.nodes[k],a=xy(from),b=xy(to);
+   const segment=clip(a,b,lo,hi);
+   if(!segment){previous=null;endNode=null;continue}
+   const [start,end]=segment;
+   const startInside=start[0]===a[0]&&start[1]===a[1];
+   const sameNode=previous&&endNode===from&&startInside;
+   const s=sameNode?previous.at(-1):unproject(crs,start),e=unproject(crs,end);
+   check(valid(s)&&valid(e),'inverse projection failed');
+   const tail=previous?.at(-1);
+   if(tail&&Math.hypot(tail[0]-s[0],tail[1]-s[1])<1e-9){previous.push(e);vertices++}
+   else{previous=[s,e];lines.push(previous);vertices+=2}
+   endNode=end[0]===b[0]&&end[1]===b[1]?to:null;
+   check(vertices<=250000,'render vertex budget exceeded');
+  }
+  if(lines.length){
+   const name=tags.name||tags.ref||'Unnamed '+tags.highway;
+   features.push({type:'Feature',id:'way/'+id,properties:{name,osm_id:id,type:tags.highway,highway:tags.highway,ref:tags.ref||'',access:tags.access||'unknown',source:'OpenStreetMap contributors · ODbL 1.0'},geometry:lines.length===1?{type:'LineString',coordinates:lines[0]}:{type:'MultiLineString',coordinates:lines}});
+  }
+  return true;
+ }
  for await(const cell of federation.readCells(plan,{signal,order:cells=>kuiperFetchOrder(cells,center)})){
   signal?.throwIfAborted();
   const key=cell.i+'/'+cell.j;check(!seen.has(key),'duplicate cell');seen.add(key);
+  const addedWays=[];
   for(const row of cell.records){
    if(++rows>400000||(chars+=row.record_json.length)>40_000_000)throw new Error('National Roads: decoded input budget exceeded');
    if(row.record_type!=='nodes'&&row.record_type!=='ways')continue;
    const dest=row.record_type==='nodes'?nodes:ways,old=dest.get(row.osm_id);
    check(old===undefined||old===row.record_json,'conflicting record bytes');
-   if(old===undefined)dest.set(row.osm_id,row.record_json);
+   if(old!==undefined)continue;
+   if(row.record_type==='nodes'){
+    const n=JSON.parse(row.record_json);
+    check(n.id===row.osm_id&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
+   }else addedWays.push(row.osm_id);
+   dest.set(row.osm_id,row.record_json);
   }
+  const projected=new Map();
+  for(const id of addedWays)if(!render(id,projected))pending.add(id);
   onProgress({phase:'decoding',bytes:plan.bytes,cells:seen.size,rows,chars});
  }
  check(seen.size===plan.cells.length,'incomplete cell acquisition');
- // The source is already verified; parse one canonical node at a time,
- // then reuse the existing map rather than retaining two indexes.
- for(const [id,json] of nodes){
-  const n=JSON.parse(json);check(n.id===id&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
-  nodes.set(id,[n.lon,n.lat]);
- }
- // Cache projected coordinates only for nodes actually referenced by drawable roads.
- const projected=new Map();
- function xy(id){
-  if(!projected.has(id)){
-   const point=project(crs,nodes.get(id));
-   check(valid(point),'projection failed');
-   projected.set(id,point);
-  }
-  return projected.get(id);
- }
- const lo=center.map(x=>x-2500),hi=center.map(x=>x+2500);
- const features=[];let unresolved=0,vertices=0;
- for(const [id,json] of ways){
-  signal?.throwIfAborted();
-  ways.delete(id);
-  const w=JSON.parse(json);check(w.id===id,'invalid way ID');
-  const tags=w.tags||{};
-  if(!highway.test(tags.highway||''))continue;
-  if(!Array.isArray(w.nodes)||w.nodes.length<2||w.nodes.some(n=>!nodes.has(n))){unresolved++;continue}
-  const lines=[];let previous=null;
-  for(let k=1;k<w.nodes.length;k++){
-   const a=xy(w.nodes[k-1]),b=xy(w.nodes[k]);
-   const segment=clip(a,b,lo,hi);
-   if(!segment){previous=null;continue}
-   const [s,e]=segment.map(p=>unproject(crs,p));
-   check(valid(s)&&valid(e),'inverse projection failed');
-   const tail=previous?.at(-1);
-   if(tail&&Math.hypot(tail[0]-s[0],tail[1]-s[1])<1e-9){previous.push(e);vertices++}
-   else{previous=[s,e];lines.push(previous);vertices+=2}
-   check(vertices<=250000,'render vertex budget exceeded');
-  }
-  if(!lines.length)continue;
-  const name=tags.name||tags.ref||'Unnamed '+tags.highway;
-  features.push({type:'Feature',id:'way/'+id,properties:{name,osm_id:id,type:tags.highway,highway:tags.highway,ref:tags.ref||'',access:tags.access||'unknown',source:'OpenStreetMap contributors · ODbL 1.0'},geometry:lines.length===1?{type:'LineString',coordinates:lines[0]}:{type:'MultiLineString',coordinates:lines}});
- }
+ for(const id of pending)if(!render(id,new Map()))unresolved++;
+ signal?.throwIfAborted();
  return {collection:{type:'FeatureCollection',features},metrics:{bytes:plan.bytes,rows,chars,vertices,features:features.length,unresolved,missing:plan.missingCells.length,affected:plan.affectedCells.length}};
 }
 export async function loadNationalRoads({longitude,latitude,crs='EPSG:27700',signal,onProgress}){

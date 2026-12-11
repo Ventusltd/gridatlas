@@ -38,9 +38,19 @@ try{
  assert.equal(await page.locator(input('national_roads')).count(),1);
  const button=page.locator('#gridatlas-dash-toggle');
  const national=page.locator(input('national_roads'));
- const open=async()=>{if(!await national.isVisible())await button.click();};
- const close=async()=>{if(await national.isVisible())await button.click();};
- const select=async(wanted)=>{await open();await national.setChecked(wanted);await close();};
+ const panel=async(collapsed)=>{
+  await page.waitForFunction(()=>typeof window.__GRIDATLAS_DASH__?.collapsed==='boolean');
+  if(await page.evaluate(()=>window.__GRIDATLAS_DASH__.collapsed)!==collapsed)await button.click();
+  await page.waitForFunction(value=>window.__GRIDATLAS_DASH__.collapsed===value,collapsed);
+ };
+ const open=()=>panel(false),close=()=>panel(true);
+ const setControl=async(control,wanted)=>{
+  // The dock overlaps the scroll edge. Bring the real control into the
+  // middle of the Layers scroller, then require a genuine pointer hit.
+  await control.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await control.setChecked(wanted);
+ };
+ const select=async(wanted)=>{await open();await setControl(national,wanted);await close();};
  const pssLimitKiB=192*1024; // provisional incremental CI envelope, not a phone guarantee
  for(const [name,position] of [['Lincolnshire',[-0.3,53.12]],['London',[-0.1278,51.5074]]]){
   await page.evaluate(p=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();map.jumpTo({center:p,zoom:13,bearing:0,pitch:0});},position);
@@ -71,6 +81,7 @@ try{
   await page.touchscreen.tap(pos.x,pos.y);
   await page.waitForFunction(id=>Array.from(document.querySelectorAll('.maplibregl-popup-content')).some(el=>el.textContent.includes('OSM way '+id)&&el.textContent.includes('OpenStreetMap contributors')),pos.id,{timeout:10000});
   assert.equal(await page.locator('.maplibregl-canvas').count(),1);
+  await page.locator('.maplibregl-popup .gridatlas-card-bar button.close').click();
   await select(false);
   await page.waitForFunction(()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getSource('src-national_roads').serialize().data.features.length===0,null,{timeout:10000});
   await sleep(1000);clearInterval(timer);timer=undefined;
@@ -88,10 +99,10 @@ try{
  for(const id of oldIds){
   const legacy=page.locator(input(id));
   const checked=await legacy.isChecked();
-  await legacy.setChecked(!checked);
+  await setControl(legacy,!checked);
   assert.equal(await page.evaluate(id=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getLayoutProperty('l-'+id,'visibility'),id),!checked?'visible':'none');
   assert.equal(await national.isChecked(),false);
-  await legacy.setChecked(checked);
+  await setControl(legacy,checked);
  }
  assert.deepEqual(pageErrors,[]);
 } catch(error) {

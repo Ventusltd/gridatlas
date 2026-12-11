@@ -28,3 +28,19 @@ test('window planning snaps projected centres to the VEDIC millimetre grid',asyn
  }};
  await collectNationalRoads({...args,federation:real,center:[0.123456,-0.678411]});
 });
+test('a later cell can supply an earlier way’s missing reference',async()=>{
+ const split={...federation,async *readCells(){
+  yield {...cells[0],records:[records[0],records[2]]};
+  yield {...cells[1],records:[records[1],records[2]]};
+ }};
+ const r=await collectNationalRoads({...args,federation:split});
+ assert.equal(r.metrics.unresolved,0);
+ assert.deepEqual(r.collection.features.map(f=>f.id),['way/100']);
+});
+test('a later conflicting duplicate fails even after first-cell geometry exists',async()=>{
+ const conflict={...federation,async *readCells(){
+  yield {...cells[0],records};
+  yield {...cells[1],records:[row('nodes',{id:'1',lon:-3100,lat:0})]};
+ }};
+ await assert.rejects(collectNationalRoads({...args,federation:conflict}),/conflicting record bytes/);
+});
