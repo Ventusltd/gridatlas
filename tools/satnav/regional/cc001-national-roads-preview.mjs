@@ -37,7 +37,8 @@ replace('    const GRID_CONFIG = deepFreeze(config);',`    const national = conf
         const result=await loadNationalRoads({longitude:point.lng,latitude:point.lat,crs:new URLSearchParams(location.search).get('cc001-crs')||'EPSG:27700',signal:request.signal,onProgress:p=>{if(rn08Request===request)window.__RN08_ROADS__=p}});
         if(rn08Request!==request||request.signal.aborted)return;
         source.setData(result.collection);
-        window.__RN08_ROADS__={phase:'ready',...result.metrics,loadAndSubmitMs:performance.now()-started};
+        const submittedAt=performance.now();
+        window.__RN08_ROADS__={phase:'ready',...result.metrics,submittedAt,loadAndSubmitMs:submittedAt-started};
         updateUIState('national_roads',result.metrics.missing||result.metrics.affected||result.metrics.unresolved?'PARTIAL':result.metrics.features?'OK':'EMPTY');
       }catch(error){
         if(rn08Request!==request||request.signal.aborted)return;

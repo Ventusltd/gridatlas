@@ -65,7 +65,12 @@ try{
   console.log(JSON.stringify({engine,name,...m}));assert.equal(m.phase,'ready',JSON.stringify(m));
   assert.ok(m.features>0);assert.equal(m.unresolved,0);assert.equal(m.missing,0);assert.equal(m.affected,0);
   assert.ok(m.bytes<=16_000_000&&m.rows<=400_000&&m.chars<=40_000_000&&m.vertices<=250_000);
-  await page.waitForFunction(()=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();return map.queryRenderedFeatures({layers:['l-national_roads']}).length>0},null,{timeout:60000});
+  const rendered=await (await page.waitForFunction(()=>{
+   const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+   const n=map.queryRenderedFeatures({layers:['l-national_roads']}).length;
+   return n?{visibleFeatures:n,firstObservedRenderMs:performance.now()-window.__RN08_ROADS__.submittedAt}:null;
+  },null,{timeout:60000})).jsonValue();
+  console.log(JSON.stringify({engine,name,phase:'render',...rendered}));
   const pos=await (await page.waitForFunction(()=>{
    const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
    const c=map.getCanvas(),r=c.getBoundingClientRect();
@@ -81,12 +86,14 @@ try{
   await page.touchscreen.tap(pos.x,pos.y);
   await page.waitForFunction(id=>Array.from(document.querySelectorAll('.maplibregl-popup-content')).some(el=>el.textContent.includes('OSM way '+id)&&el.textContent.includes('OpenStreetMap contributors')),pos.id,{timeout:10000});
   assert.equal(await page.locator('.maplibregl-canvas').count(),1);
-  await page.locator('.maplibregl-popup .gridatlas-card-bar button.close').click();
+  await page.locator('.maplibregl-popup :is(button.close,button.maplibregl-popup-close-button):visible').click();
+  await page.waitForSelector('.maplibregl-popup-content',{state:'detached'});
   await select(false);
   await page.waitForFunction(()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getSource('src-national_roads').serialize().data.features.length===0,null,{timeout:10000});
-  await sleep(1000);clearInterval(timer);timer=undefined;
-  const after=browserPss();
-  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak,after,peakIncrease:peak-before,retainedIncrease:after-before,limit:pssLimitKiB,selectedWay:pos.id}));
+  await sleep(1000);const after1s=browserPss();
+  await sleep(4000);const after5s=browserPss();
+  clearInterval(timer);timer=undefined;
+  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak,after1s,after5s,peakIncrease:peak-before,retainedIncrease5s:after5s-before,limit:pssLimitKiB,selectedWay:pos.id}));
   assert.ok(peak-before<=pssLimitKiB,'browser process tree exceeded the provisional incremental memory envelope');
  }
  const after=await page.evaluate(ids=>{
