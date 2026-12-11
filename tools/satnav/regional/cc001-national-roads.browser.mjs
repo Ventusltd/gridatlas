@@ -1,43 +1,101 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
+
 const engine=process.env.RN08_BROWSER;
 assert.ok(['chromium','webkit'].includes(engine));
-const browser=await ({chromium,webkit})[engine].launch();
-const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
+const engineOptions=engine==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {};
+const browser=await ({chromium,webkit})[engine].launch(engineOptions);
+const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+const diagnostics=[],pageErrors=[];
+const record=x=>{if(diagnostics.length>=80)diagnostics.shift();diagnostics.push(x);};
+page.on('pageerror',e=>{pageErrors.push(String(e));record(String(e));});
+page.on('console',m=>{if(m.type()==='error')record(m.text());});
+page.on('requestfailed',r=>record(r.failure()?.errorText+' '+r.url()));
+page.on('response',r=>{if(r.status()>=400)record(r.status()+' '+r.url());});
+const oldIds=['motorways','trunk_roads','primary_roads'];
+const input=id=>'#scada-ui-container input[data-layer-id="'+id+'"]';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+// Linux CI browser-tree PSS includes engine renderer, GPU and worker processes.
+// It is a regression proxy at phone viewport, not a physical mobile heap measurement.
+function browserPss(pid=process.pid, root=true) {
+ try {
+  const childPids=readFileSync('/proc/'+pid+'/task/'+pid+'/children','utf8').trim().split(/\s+/).filter(Boolean);
+  const own=root?0:Number(readFileSync('/proc/'+pid+'/smaps_rollup','utf8').match(/^Pss:\s+(\d+) kB$/m)?.[1]??0);
+  return own+childPids.reduce((sum,id)=>sum+browserPss(id,false),0);
+ } catch(e) {if(e.code==='ENOENT'||e.code==='ESRCH')return 0;throw e;}
+}
+let peak=0,timer;
 try{
  await page.goto('http://127.0.0.1:8873/atlas/v/cc001-rn08-national-roads/',{waitUntil:'domcontentloaded',timeout:90000});
  await page.waitForFunction(()=>document.querySelector('#satnav-compact')?.satnavSurvey?.getMap()?.getLayer('l-national_roads'),null,{timeout:120000});
- const oldIds=['motorways','trunk_roads','primary_roads'];
- const getMap=()=>document.querySelector('#satnav-compact').satnavSurvey.getMap();
- const toggle=async visible=>page.evaluate(v=>{
-  const input=document.querySelector('#scada-ui-container input[data-layer-id="national_roads"]');
-  if(input.checked!==v)input.click();
- },visible);
- const baseline=await page.evaluate(ids=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();return ids.map(id=>[id,!!map.getLayer('l-'+id),map.getLayoutProperty('l-'+id,'visibility'),document.querySelector('#scada-ui-container input[data-layer-id="'+id+'"]').checked])},oldIds);
+ await page.waitForSelector('#gridatlas-menu-bar',{state:'attached'});
+ const baseline=await page.evaluate(ids=>{
+  const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+  return ids.map(id=>[id,!!map.getLayer('l-'+id),map.getLayoutProperty('l-'+id,'visibility'),document.querySelector('#scada-ui-container input[data-layer-id="'+id+'"]').checked]);
+ },oldIds);
  assert.ok(baseline.every(x=>x[1]));
+ assert.equal(await page.locator(input('national_roads')).count(),1);
+ const button=page.locator('#gridatlas-dash-toggle');
+ const national=page.locator(input('national_roads'));
+ const open=async()=>{if(!await national.isVisible())await button.click();};
+ const close=async()=>{if(await national.isVisible())await button.click();};
+ const select=async(wanted)=>{await open();await national.setChecked(wanted);await close();};
+ const pssLimitKiB=192*1024; // provisional incremental CI envelope, not a phone guarantee
  for(const [name,position] of [['Lincolnshire',[-0.3,53.12]],['London',[-0.1278,51.5074]]]){
-  await page.evaluate(p=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();map.jumpTo({center:p,zoom:13});window.__RN08_ROADS__=null;},position);
-  await toggle(true);
+  await page.evaluate(p=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();map.jumpTo({center:p,zoom:13,bearing:0,pitch:0});},position);
+  await page.waitForFunction(()=>!document.querySelector('#satnav-compact').satnavSurvey.getMap().isMoving());
+  await sleep(1000);
+  const before=browserPss(); assert.ok(before>0,'browser memory instrumentation unavailable');
+  peak=before;
+  timer=setInterval(()=>{peak=Math.max(peak,browserPss());},100);
+  await select(true);
   await page.waitForFunction(()=>['ready','failed'].includes(window.__RN08_ROADS__?.phase),null,{timeout:180000});
   const m=await page.evaluate(()=>window.__RN08_ROADS__);
-  console.log(JSON.stringify({engine,name,...m}));assert.equal(m.phase,'ready',JSON.stringify(m));assert.ok(m.features>0);assert.equal(m.unresolved,0);
+  console.log(JSON.stringify({engine,name,...m}));assert.equal(m.phase,'ready',JSON.stringify(m));
+  assert.ok(m.features>0);assert.equal(m.unresolved,0);assert.equal(m.missing,0);assert.equal(m.affected,0);
+  assert.ok(m.bytes<=16_000_000&&m.rows<=400_000&&m.chars<=40_000_000&&m.vertices<=250_000);
   await page.waitForFunction(()=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();return map.queryRenderedFeatures({layers:['l-national_roads']}).length>0},null,{timeout:60000});
-  const selected=await page.evaluate(()=>{
+  const pos=await (await page.waitForFunction(()=>{
    const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
-   const canvas=map.getCanvas(),width=canvas.clientWidth,height=canvas.clientHeight;
-   for(let y=20;y<height-20;y+=5)for(let x=20;x<width-20;x+=5){
-    const point=[x,y];const f=map.queryRenderedFeatures(point,{layers:['l-national_roads']})[0];
-    if(!f)continue;
-    map.fire('click',{point: new maplibregl.Point(x,y),lngLat:map.unproject(point),originalEvent:{}});return f.properties.osm_id;
+   const c=map.getCanvas(),r=c.getBoundingClientRect();
+   const layers=map.getStyle().layers.filter(l=>l.id.startsWith('l-')&&l.layout?.visibility==='visible').map(l=>l.id);
+   for(let y=40;y<r.height-40;y+=3)for(let x=15;x<r.width-15;x+=3){
+    const px=x+r.left,py=y+r.top;
+    if(document.elementFromPoint(px,py)!==c)continue;
+    const f=map.queryRenderedFeatures([x,y],{layers})[0];
+    if(f?.layer.id==='l-national_roads')return {x:px,y:py,id:f.properties.osm_id};
    }
    return null;
-  });
-  assert.ok(selected,'no selectable road on map');
-  await page.waitForFunction(id=>Array.from(document.querySelectorAll('.maplibregl-popup-content')).some(el=>el.textContent.includes('OSM way '+id)),selected,{timeout:10000});
+  },null,{timeout:15000})).jsonValue();
+  await page.touchscreen.tap(pos.x,pos.y);
+  await page.waitForFunction(id=>Array.from(document.querySelectorAll('.maplibregl-popup-content')).some(el=>el.textContent.includes('OSM way '+id)&&el.textContent.includes('OpenStreetMap contributors')),pos.id,{timeout:10000});
   assert.equal(await page.locator('.maplibregl-canvas').count(),1);
-  await toggle(false);
+  await select(false);
   await page.waitForFunction(()=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getSource('src-national_roads').serialize().data.features.length===0,null,{timeout:10000});
+  await sleep(1000);clearInterval(timer);timer=undefined;
+  const after=browserPss();
+  console.log(JSON.stringify({engine,name,phase:'memory',measurement:'linux-browser-tree-pss-kib',before,peak,after,peakIncrease:peak-before,retainedIncrease:after-before,limit:pssLimitKiB,selectedWay:pos.id}));
+  assert.ok(peak-before<=pssLimitKiB,'browser process tree exceeded the provisional incremental memory envelope');
  }
- const after=await page.evaluate(ids=>{const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();return ids.map(id=>[id,!!map.getLayer('l-'+id),map.getLayoutProperty('l-'+id,'visibility'),document.querySelector('#scada-ui-container input[data-layer-id="'+id+'"]').checked])},oldIds);
+ const after=await page.evaluate(ids=>{
+  const map=document.querySelector('#satnav-compact').satnavSurvey.getMap();
+  return ids.map(id=>[id,!!map.getLayer('l-'+id),map.getLayoutProperty('l-'+id,'visibility'),document.querySelector('#scada-ui-container input[data-layer-id="'+id+'"]').checked]);
+ },oldIds);
  assert.deepEqual(after,baseline);
-}finally{await browser.close()}
+ // Verify independent controls, not just unchanged initial visibility.
+ await open();
+ for(const id of oldIds){
+  const legacy=page.locator(input(id));
+  const checked=await legacy.isChecked();
+  await legacy.setChecked(!checked);
+  assert.equal(await page.evaluate(id=>document.querySelector('#satnav-compact').satnavSurvey.getMap().getLayoutProperty('l-'+id,'visibility'),id),!checked?'visible':'none');
+  assert.equal(await national.isChecked(),false);
+  await legacy.setChecked(checked);
+ }
+ assert.deepEqual(pageErrors,[]);
+} catch(error) {
+ const state=await page.evaluate(()=>({status:window.__RN08_ROADS__,router:document.body?.dataset.gridatlasRouter,text:document.querySelector('#gridatlas-loader')?.textContent?.slice(0,320),layers:Array.from(document.querySelectorAll('#scada-ui-container input[data-layer-id]')).length,hasMenu:!!document.querySelector('#gridatlas-menu-bar')})).catch(()=>null);
+ console.error(JSON.stringify({engine,state,diagnostics}));
+ throw error;
+} finally {clearInterval(timer);await browser.close();}

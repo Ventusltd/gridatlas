@@ -21,3 +21,10 @@ test('abort prevents results',async()=>{
  const c=new AbortController();c.abort();
  await assert.rejects(collectNationalRoads({...args,signal:c.signal}),{name:'AbortError'});
 });
+test('window planning snaps projected centres to the VEDIC millimetre grid',async()=>{
+ const real={...federation,async planWindow({center,width}){
+  assert.deepEqual(center,[0.123,-0.678]);assert.equal(width,5000);
+  return {bytes:100,cells,missingCells:[],affectedCells:[]};
+ }};
+ await collectNationalRoads({...args,federation:real,center:[0.123456,-0.678411]});
+});

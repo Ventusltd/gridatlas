@@ -24,6 +24,8 @@ function clip(a,b,lo,hi){
 }
 export async function collectNationalRoads({federation,crs,center,project,unproject,signal,onProgress=()=>{}}){
  check(valid(center),'invalid centre');
+ // VEDIC requires exact millimetre-aligned window bounds. Clip to the same centre.
+ center=center.map(m=>Math.round(m*1000)/1000);
  const plan=await federation.planWindow({crs,center,width:5000,signal});
  check(plan.bytes<=16_000_000,'compressed window budget exceeded');
  onProgress({phase:'planned',bytes:plan.bytes,cells:plan.cells.length});
@@ -42,24 +44,34 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
   onProgress({phase:'decoding',bytes:plan.bytes,cells:seen.size,rows,chars});
  }
  check(seen.size===plan.cells.length,'incomplete cell acquisition');
- const positions=new Map();
+ // The source is already verified; parse one canonical node at a time,
+ // then reuse the existing map rather than retaining two indexes.
  for(const [id,json] of nodes){
   const n=JSON.parse(json);check(n.id===id&&Number.isFinite(n.lon)&&Number.isFinite(n.lat),'invalid node');
-  positions.set(id,[n.lon,n.lat]);
+  nodes.set(id,[n.lon,n.lat]);
  }
- nodes.clear();
+ // Cache projected coordinates only for nodes actually referenced by drawable roads.
+ const projected=new Map();
+ function xy(id){
+  if(!projected.has(id)){
+   const point=project(crs,nodes.get(id));
+   check(valid(point),'projection failed');
+   projected.set(id,point);
+  }
+  return projected.get(id);
+ }
  const lo=center.map(x=>x-2500),hi=center.map(x=>x+2500);
  const features=[];let unresolved=0,vertices=0;
  for(const [id,json] of ways){
   signal?.throwIfAborted();
+  ways.delete(id);
   const w=JSON.parse(json);check(w.id===id,'invalid way ID');
   const tags=w.tags||{};
   if(!highway.test(tags.highway||''))continue;
-  if(!Array.isArray(w.nodes)||w.nodes.length<2||w.nodes.some(n=>!positions.has(n))){unresolved++;continue}
+  if(!Array.isArray(w.nodes)||w.nodes.length<2||w.nodes.some(n=>!nodes.has(n))){unresolved++;continue}
   const lines=[];let previous=null;
   for(let k=1;k<w.nodes.length;k++){
-   const a=project(crs,positions.get(w.nodes[k-1])),b=project(crs,positions.get(w.nodes[k]));
-   check(valid(a)&&valid(b),'projection failed');
+   const a=xy(w.nodes[k-1]),b=xy(w.nodes[k]);
    const segment=clip(a,b,lo,hi);
    if(!segment){previous=null;continue}
    const [s,e]=segment.map(p=>unproject(crs,p));
@@ -76,14 +88,15 @@ export async function collectNationalRoads({federation,crs,center,project,unproj
  return {collection:{type:'FeatureCollection',features},metrics:{bytes:plan.bytes,rows,chars,vertices,features:features.length,unresolved,missing:plan.missingCells.length,affected:plan.affectedCells.length}};
 }
 export async function loadNationalRoads({longitude,latitude,crs='EPSG:27700',signal,onProgress}){
- const {default:proj4}=await import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm');
+ const {default:proj4}=await (typeof window==='undefined' ? import('proj4') : import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm'));
  const project=createCc001Projector(proj4);
- // Invert the same transform numerically using a local finite-difference Jacobian.
- // Proj4 inverse is supplied using the identical CRS definition as the inherited projector.
+ // Invert with the same CRS definition used to produce the coordinates.
  const defs={
  'EPSG:27700':'+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy +towgs84=446.448,-125.157,542.06,0.150,0.247,0.842,-20.489 +units=m',
  'EPSG:2157':'+proj=tmerc +lat_0=53.5 +lon_0=-8 +k=0.99982 +x_0=600000 +y_0=750000 +ellps=GRS80 +units=m'};
- const unproject=(crs,p)=>proj4('EPSG:4326',defs[crs]).inverse(p);
+ check(Object.hasOwn(defs,crs),'unsupported coordinate system');
+ const inverse=proj4('EPSG:4326',defs[crs]);
+ const unproject=(_,p)=>inverse.inverse(p);
  const center=project(crs,[longitude,latitude]);
  const federation=await openCc001Federation({manifest,signal});
  return collectNationalRoads({federation,crs,center,project,unproject,signal,onProgress});
