@@ -22,7 +22,7 @@ assert.equal(a.previous_generation, V9197);
 // Exactly the V9.197 order with one module after the streaming bridge.
 // A later live generation that carries this module byte for byte in the same place on another
 // composition (202612062355, promoted from 202612062335: V9.216 plus base-path, Drone View and sheet-above-dock; its own proof checks the rest).
-const LATER = ['202612062355','202612082107','202612082246'].includes(live.generation);
+const LATER = ['202612062355','202612082107','202612082246','202612120208'].includes(live.generation);
 if (promoted && LATER) {
   const lp = live.cartridges.find(c => c.id === ADDED), ap = a.cartridges.find(c => c.id === ADDED);
   assert.equal(lp.sha256, ap.sha256); assert.equal(lp.slot, 'after-cartridge'); assert.equal(lp.after, 'streaming-parquet-bridge');
@@ -62,7 +62,7 @@ assert.equal(read(base + '/index.html').toString(), read('atlas/index.html').toS
 if (!promoted) assert.equal(blob('atlas/current.json'), '7b4174dfeafaa7cd80df215e070a77deee7a1e1a', 'production pointer blob');
 assert.equal(blob('atlas/index.html'), 'aeb2936aae54c82d1a7f216924d58eaa771bae4d', 'production loader blob');
 assert.equal(blob('index.html'), '845cbfe718c0827b63bd6c8eddf30c7bbb2a8529', 'homepage blob');
-assert.equal(live.composition_version, live.generation === '202612082246' ? 'v9.216.2' : live.generation === '202612082107' ? 'v9.216.1' : LATER ? 'v9.216' : 'v9.197');
+assert.equal(live.composition_version, live.generation === '202612120208' ? 'v9.216.6' : live.generation === '202612082246' ? 'v9.216.2' : live.generation === '202612082107' ? 'v9.216.1' : LATER ? 'v9.216' : 'v9.197');
 // The module behaves under both bases (node:vm, shipped bytes).
 const t = spawnSync(process.execPath, ['--test', 'tools/custom-domain/base-path.test.mjs'], {encoding: 'utf8'});
 assert.equal(t.status, 0, t.stdout + t.stderr);

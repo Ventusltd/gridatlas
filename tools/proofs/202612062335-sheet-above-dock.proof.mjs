@@ -135,6 +135,38 @@ if (promoted) {
   const p=prior.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(p.sha256,'6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27');assert.equal(hash(read(resolve('atlas',p.path))),p.sha256);
   const n=live.cartridges.find(x=>x.id==='satnav-field-compass');assert.equal(n.generation,'202612082246');assert.equal(n.sha256,'dffacb87e709d737fff84757be0d0f0297dc6789b1023a3353ad5d1c8f76f7f4');assert.equal(hash(read(resolve('atlas',n.path))),n.sha256);
   assert.equal(read('atlas/current.json').toString(),deriveCurrent(read('atlas/manifests/202612082246-composition.json').toString()));
+} else if (live.generation === '202612120208') {
+  // This exact successor can replace three instrument cartridges only.
+  const prior = json('atlas/manifests/202612082107-composition.json');
+  const candidate = read('atlas/manifests/202612120208-composition.json').toString();
+  const changed = {
+  "satnav-waypoint-map": "95c9f69e838de0add1874040796179c9d0ab27cb8bb77190e9637c765b09f80a",
+  "satnav-field-compass": "ca93707ffc4d7e96ddbf41540153c2bd85fb0b4e63351946048f6d0a366a2957",
+  "satnav-start-walk": "cb9b04dcda4f5a135ce73eefd7fef45fe59c5a4191318f7b4092381fddfb4dcd"
+};
+  assert.equal(live.previous_generation, prior.generation);
+  assert.equal(read('atlas/current.json').toString(), deriveCurrent(candidate));
+  assert.deepEqual(live.cartridge_order, prior.cartridge_order);
+  assert.deepEqual(live.shell, prior.shell);
+  for (const before of prior.cartridges) {
+    const current = live.cartridges.find(x => x.id === before.id);
+    if (!Object.hasOwn(changed, before.id)) assert.deepEqual(current, before, before.id);
+    else {
+      assert.equal(current.generation, live.generation, before.id);
+      assert.equal(current.sha256, changed[before.id], before.id);
+      assert.equal(current.path, './modules/' + live.generation + '-' + before.id + '.js');
+    }
+    const bytes = read(resolve('atlas', current.path));
+    assert.equal(hash(bytes), current.sha256, current.id);
+    assert.equal(bytes.length, current.bytes, current.id);
+  }
+  for (const p of prior.runtime_dependency_pins)
+    assert.deepEqual(live.runtime_dependency_pins.find(x => x.path === p.path), p);
+  for (const p of live.runtime_dependency_pins) {
+    const bytes = read(p.path);
+    assert.equal(hash(bytes), p.sha256, p.path);
+    assert.equal(bytes.length, p.bytes, p.path);
+  }
 } else if (live.generation !== PRED) {
   // Promoted as its own generation (as #172 did): the live pointer composes exactly these files.
   assert.equal(live.promoted_from_preview, './v/' + G + '/current.json', 'live is ' + live.generation + ', promoted from this preview');
