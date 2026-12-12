@@ -301,6 +301,41 @@ for (const c of own) {
     if(r.code!==0||!fs.existsSync(out)){R.fail(name,'classic steering rebuild failed: '+(r.stderr||r.stdout).trim().slice(0,220));continue;}
     same(name,out,c.file);
     if(sha256(fs.readFileSync(out))!==c.sha256) R.fail(name+' pin','rebuilt classic compass SHA differs');
+  } else if (G === '202612120208' && ['satnav-waypoint-map','satnav-field-compass','satnav-start-walk'].includes(c.id)) {
+    // The two instruments are immutable carries; walking is a deterministic
+    // transform of the earlier published opt-in cartridge. Never take the
+    // expected output as input.
+    const inputPins = {
+      'satnav-waypoint-map':'95c9f69e838de0add1874040796179c9d0ab27cb8bb77190e9637c765b09f80a',
+      'satnav-field-compass':'ca93707ffc4d7e96ddbf41540153c2bd85fb0b4e63351946048f6d0a366a2957',
+      'satnav-start-walk':'be7f079d97f9dac96b97b4614eefa74aca4285fe1e31f3075a348be9d58e1891',
+    };
+    const source = `atlas/modules/202612120102-${c.id}.js`;
+    const expected = `atlas/modules/${G}-${c.id}.js`;
+    if (source === c.file || c.file !== expected || !exists(source) || sha256Of(source) !== inputPins[c.id]) {
+      R.fail(name, 'walking predecessor source or output path does not match its pin'); continue;
+    }
+    let output = fs.readFileSync(abs(source));
+    if (c.id === 'satnav-start-walk') {
+      const edits = [
+        ['// Explicit development opt-in: no national service, no private location upload.',
+         '// Normal GridAtlas entry supports mapped walking on demand. Preserve explicit lab links.'],
+        ["const crs = parameters.get('cc001-crs') ?? 'EPSG:27700';",
+         "const crs = pilot === 'cc001' ? (parameters.get('cc001-crs') ?? 'EPSG:27700') : 'EPSG:27700';"],
+        ["const national = pilot === 'cc001' &&",
+         "const national = (pilot === null || pilot === 'cc001') &&"],
+      ];
+      let text = output.toString('utf8');
+      if (edits.some(([from]) => text.split(from).length !== 2)) {
+        R.fail(name, 'walking edits did not match each pinned source line exactly once'); continue;
+      }
+      for (const [from, to] of edits) text = text.replace(from, to);
+      output = Buffer.from(text, 'utf8');
+    }
+    const out = path.join(work, path.basename(c.file));
+    fs.writeFileSync(out, output, {flag:'wx'});
+    same(name, out, c.file);
+    if (sha256(output) !== c.sha256) R.fail(name+' pin', 'rebuilt walking cartridge differs from composition pin');
   } else if (['grid-journey-preview', 'grid-vicinity'].includes(c.id)) {
     // Rebuild source-owned explorer modules in an empty tree. No expected output enters it.
     const kind = c.id === 'grid-journey-preview' ? 'journey' : 'vicinity';
