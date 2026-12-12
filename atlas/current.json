@@ -1,7 +1,7 @@
 {
  "schema": "gridatlas.current.v2",
- "generation": "202612082107",
- "previous_generation": "202612062355",
+ "generation": "202612120208",
+ "previous_generation": "202612082107",
  "architecture": "IMMUTABLE_SHELL_PLUS_HASHED_CARTRIDGES",
  "live_route": "/gridatlas/atlas/",
  "release_id": "202608300453-atlas-v9",
@@ -799,14 +799,14 @@
   },
   {
    "id": "satnav-waypoint-map",
-   "generation": "202612040055",
-   "version": "v9.212",
+   "generation": "202612120208",
+   "version": "v9.216.6",
    "type": "script",
    "slot": "after-cartridge",
    "after": "ukpn-secondary-card",
-   "path": "./modules/202612040055-orient17a-camera.js",
-   "sha256": "5007a3ca176455990595318c33edff113a935287b99d7a9edc877d86d0bd5d4e",
-   "bytes": 40040,
+   "path": "./modules/202612120208-satnav-waypoint-map.js",
+   "sha256": "95c9f69e838de0add1874040796179c9d0ab27cb8bb77190e9637c765b09f80a",
+   "bytes": 40256,
    "source": "ORIENT-17A V9.212 correction; historical cartridge preserved",
    "immutable_shell_modified": false
   },
@@ -815,12 +815,12 @@
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-waypoint-map",
-   "path": "./modules/202612082107-circular-steering.js",
-   "sha256": "6769255fdb00abb970cc69a1e1e292b4d95676f0af21108045e9d0e81ebece27",
+   "path": "./modules/202612120208-satnav-field-compass.js",
+   "sha256": "ca93707ffc4d7e96ddbf41540153c2bd85fb0b4e63351946048f6d0a366a2957",
    "preview_only": false,
-   "bytes": 10797,
-   "generation": "202612082107",
-   "version": "v9.216.1",
+   "bytes": 11158,
+   "generation": "202612120208",
+   "version": "v9.216.6",
    "source": "Existing ORIENT compass: compact Route/Compass selector; true-heading rose and relative arrow; original sensor guards retained.",
    "immutable_shell_modified": false
   },
@@ -863,14 +863,14 @@
   },
   {
    "id": "satnav-start-walk",
-   "generation": "202612040110",
-   "version": "v9.213",
+   "generation": "202612120208",
+   "version": "v9.216.6",
    "type": "script",
    "slot": "after-cartridge",
    "after": "satnav-layout-import",
-   "path": "./modules/202612040110-orient17b-walk.js",
-   "sha256": "48156ea8d0dfdc5e18297e998400eaea2269c9bf122054d608b9e4ce6f28376d",
-   "bytes": 22143,
+   "path": "./modules/202612120208-satnav-start-walk.js",
+   "sha256": "cb9b04dcda4f5a135ce73eefd7fef45fe59c5a4191318f7b4092381fddfb4dcd",
+   "bytes": 23387,
    "source": "VEDIC snapshot provider integration; no production promotion",
    "immutable_shell_modified": false
   },
@@ -994,15 +994,15 @@
    "result_class": "LOCATION_ONLY"
   }
  },
- "composition_manifest": "./manifests/202612082107-composition.json",
+ "composition_manifest": "./manifests/202612120208-composition.json",
  "scope_closure": {
   "generation": "202609010726",
   "status": "DONE",
   "scope": "GridAtlas v9.42 the price panel revalidates",
   "schedule_retired": true
  },
- "composition_version": "v9.216.1",
- "composition_id": "202612082107-gridatlas-v9.216.1-circular-steering",
+ "composition_version": "v9.216.6",
+ "composition_id": "202612120208-gridatlas-v9.216.6-walking-guidance",
  "transport": {
   "response_contract": "HEADERS_BEFORE_PARQUET_BODY",
   "engine_timeout_seconds": 15,
@@ -1017,7 +1017,7 @@
   "fidelity_workflow": ".github/workflows/202608301931-layer-fidelity.yml",
   "payload_cache": "RELEASE_AFTER_SERIALISATION"
  },
- "composition_note": "Owner-authorised V9.216.1 circular SatNav steering: one compass cartridge changed; immutable shell, native map/GPS, routing controller and all other cartridges unchanged. Exact candidate b1d86c768d3948176497e76b50b692157bcc8c2b passed Chromium and WebKit fixture matrix (run 48163816701). Physical sensor and national road routing acceptance remain unverified.",
+ "composition_note": "Native mapped walking from the ordinary entry URL when Walking is selected; existing map and Controls preserved.",
  "superseded_generation": "202612062355",
  "candidate_predecessor": "202612062355",
  "loader": "v2",
@@ -1286,6 +1286,71 @@
    "path": "tools/satnav/guidance/ordered.mjs",
    "bytes": 4802,
    "sha256": "6bb5ed6df1ace1d1e3c1093fd480f2edb71470649c699d5d76781df5b1bb8547"
+  },
+  {
+   "path": "tools/satnav/line/orient16-recovery-safe-testcode03.mjs",
+   "sha256": "614d5b1e1593fcc22eb166cd478d927563a08e3720592c85591af61007ebe8ed",
+   "bytes": 7360
+  },
+  {
+   "path": "tools/satnav/orientation/heading-display-testcode06h.mjs",
+   "sha256": "eb1aaa7a31fdb4553364b88c5df26c6215e106b46c13c7eb5328e8bc0af8c80d",
+   "bytes": 1105
+  },
+  {
+   "path": "tools/satnav/regional/cc001-controls-dock-testcode05c.mjs",
+   "sha256": "c6967362a6def91dc48885b7498b68cc12b7ca046877a7b52a1c16cb097479ed",
+   "bytes": 6076
+  },
+  {
+   "path": "tools/satnav/regional/cc001-federation-provider.mjs",
+   "sha256": "73b0abb7bb12dc48e16634589c42010f63cbba4305231b6dcbd9a6b9a6e6cba6",
+   "bytes": 10665
+  },
+  {
+   "path": "tools/satnav/regional/cc001-instrument-presentation-testcode04i.mjs",
+   "sha256": "f9ad78e35a6c44accc6e9aa0225cbad72767f272fff3e6fb42d647b6937368ed",
+   "bytes": 9177
+  },
+  {
+   "path": "tools/satnav/regional/cc001-junction-instruction-testcode03.mjs",
+   "sha256": "a9a6f372b8039f1193f994d682cf46284ab3606d134e7ce5a0f68872761bba59",
+   "bytes": 1678
+  },
+  {
+   "path": "tools/satnav/regional/cc001-motion.mjs",
+   "sha256": "dd18d9e66c182154f3f90a8d64cad5b4dc985fbc67e34045e85a09d56039c508",
+   "bytes": 2448
+  },
+  {
+   "path": "tools/satnav/regional/cc001-parquet.mjs",
+   "sha256": "38f2175c81063e9f1a85454eda8b60c55c4c51e759d970e7d06e88251de5a92f",
+   "bytes": 2860
+  },
+  {
+   "path": "tools/satnav/regional/cc001-projector.mjs",
+   "sha256": "66efd6d36871773ece1c753dc67cfd4cc916617c0d8c1ec1b9499d019ea21b5c",
+   "bytes": 803
+  },
+  {
+   "path": "tools/satnav/regional/cc001-route-provider-testcode03.mjs",
+   "sha256": "281dc979eaf06eb8719d30019a56440e9dd9892d1399ec90df93a397742245c7",
+   "bytes": 9115
+  },
+  {
+   "path": "tools/satnav/regional/cc001-satnav-testcode03.mjs",
+   "sha256": "4f80f92c09f80e2707be336ef80c2943c51d7b3c482b28bb4eb4e2de4d24e3e1",
+   "bytes": 791
+  },
+  {
+   "path": "tools/satnav/regional/cc001-speedometer-controls-testcode05c.mjs",
+   "sha256": "a891626bbc016a4b20b0459102e4a1a2087378adda9eebdeb4f7291d456fbd3e",
+   "bytes": 10015
+  },
+  {
+   "path": "tools/satnav/regional/cc001-walking-pilot-testcode03.mjs",
+   "sha256": "86b08f2244d0bf04bece0db03e6a73f87e8e2aaecdcc6583124c1339f852c270",
+   "bytes": 1165
   }
  ],
  "owner_test_mode": "unified",
@@ -1312,6 +1377,5 @@
   "wmm_support": "e8100432256c5b0c3818f0207777d796aefdd0b2"
  },
  "planning_generation": "202612021205",
- "walking_generation": "202612040110",
- "promoted_from_preview": "./v/202612082107/current.json"
+ "walking_generation": "202612040110"
 }
