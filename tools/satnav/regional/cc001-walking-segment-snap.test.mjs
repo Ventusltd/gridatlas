@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {buildRoutingGraph, routeCandidate} from '../../vedic/snapshot-routing.mjs';
+import {snapWalkingSegment,attachWalkingEndpoints} from './cc001-walking-segment-snap.mjs';
+const scale=111195;
+const project=([x,y])=>[x*scale,y*scale];
+const maths={distanceKm:(x,y,a,b)=>Math.hypot(x-a,y-b)*scale/1000};
+const p=(x,y=0)=>[x/scale,y/scale];
+const node=(id,x,y=0)=>({id:String(id),lon:p(x,y)[0],lat:p(x,y)[1]});
+const way=(id,nodes,tags={})=>({id:String(id),nodes:nodes.map(String),tags:{highway:'footway',...tags}});
+const source={nodes:[node(1,0),node(2,100),node(3,200),node(4,100,100),node(5,100,-100)],ways:[way(10,[1,2,3]),way(11,[2,4]),way(12,[2,5],{foot:'private'})],relations:[]};
+const g=buildRoutingGraph(source,'walking');
+const snap=(graph,x,y=0)=>snapWalkingSegment(graph,p(x,y),maths,project);
+const route=(graph,a,b)=>{const attached=attachWalkingEndpoints(graph,a,b);assert.ok(!attached.reason,attached.reason);return {attached,result:routeCandidate(attached.graph,attached.start,attached.end)};};
+for(let i=1;i<=100;i++){
+ const a=snap(g,12+i*.3),b=snap(g,65+i*.2);
+ assert.ok(!a.reason);assert.ok(!b.reason);
+ const {result}=route(g,a,b);
+ assert.equal(result.status,'candidate');
+ assert.ok(Math.abs(result.distanceMm-(53-i*.1)*1000)<=3);
+}
+assert.equal(snap(g,50,11).reason,'no-eligible-segment-within-10m');
+assert.equal(snap(g,100,-50).reason,'no-eligible-segment-within-10m');
+assert.equal(snap(g,100).node,'2');
+assert.equal(snap(g,98,2).reason,'ambiguous-segment-snap');
+assert.equal(route(g,snap(g,20),snap(g,100,50)).result.status,'candidate');
+const one=buildRoutingGraph({...source,ways:[way(10,[1,2,3],{'oneway:foot':'yes'})]},'walking');
+assert.equal(route(one,snap(one,20),snap(one,80)).result.status,'candidate');
+assert.equal(route(one,snap(one,80),snap(one,20)).result.status,'unavailable');
+const restricted=buildRoutingGraph({...source,relations:[{id:'50',tags:{type:'restriction:foot',restriction:'no_left_turn'},members:[{type:'way',ref:'10',role:'from'},{type:'node',ref:'2',role:'via'},{type:'way',ref:'11',role:'to'}]}]},'walking');
+assert.equal(route(restricted,snap(restricted,20),snap(restricted,100,50)).result.status,'unavailable');
+assert.equal(attachWalkingEndpoints(g,snap(g,50),snap(g,50)).reason,'identical-snap');
+console.log('PASS: 100 between-node journeys plus access, ambiguity, one-way, restrictions and identical-snap regression checks');
