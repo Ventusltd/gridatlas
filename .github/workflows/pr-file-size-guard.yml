@@ -1133,3 +1133,32 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612120950/
           node tools/proofs/cc001-walking-segment.browser.mjs
+
+  cc001-rn16-current-origin-browser:
+    if: github.event.pull_request.head.ref == 'engineering/cc001-rn16-current-origin'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools/proofs/202612121038-satnav-start-walk.proof.mjs
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify composed walking on pinned public road data
+        env:
+          PW_ENGINE: ${{ matrix.browser }}
+        run: |
+          node tools/satnav/serve.mjs 8873 > "$RUNNER_TEMP/cc001-segment-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 --output /dev/null http://127.0.0.1:8873/atlas/v/202612121038/
+          node tools/proofs/cc001-rn16-current-origin.browser.mjs
