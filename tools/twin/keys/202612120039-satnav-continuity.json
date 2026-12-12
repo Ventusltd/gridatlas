@@ -1,0 +1,58 @@
+{
+  "schema": "gridatlas.satnav-continuity-keys.v1",
+  "generation": "202612120039",
+  "predecessor": "202612082107",
+  "predecessorCommit": "164521d6d2767aed167f0311522b005c9ea1e445",
+  "canon": "The existing REPD Register of Keys is retained unchanged. These extra SatNav keys are content addresses and reproducible checks, not new Modular Star line numbers.",
+  "inputs": {
+    "kuiper": "https://github.com/Ventusltd/kuiper-belt/blob/b243e38d4964557458fcaf636fd8d49c799f91a6/index.html#L248-L255",
+    "modularStar": "https://github.com/Ventusltd/stars/blob/main/MODULAR-STAR.md",
+    "exploreCode": "https://code.globalgrid2050.com/explore-code/",
+    "priorTestCodeBuild": "https://github.com/Ventusltd/testcode/actions/runs/48903583732"
+  },
+  "files": [
+    {
+      "path": "atlas/manifests/202612120039-composition.json",
+      "sha256": "7a49a4e43d5fd6b49b555d2c0b98c376ad43393213e782fa66df6ab65614ee61"
+    },
+    {
+      "path": "atlas/v/202612120039/current.json",
+      "sha256": "faa653d96dc1310a28c5ccadad54cc83f07b32645a4b2b6f6c91b1bc8ebc68ad"
+    },
+    {
+      "path": "atlas/v/202612120039/index.html",
+      "sha256": "d162f66ae44da79afe92edffdc9f31ea15a85ecf1f7632ce4cb7d1c6ca207b50"
+    },
+    {
+      "path": "atlas/current.json",
+      "sha256": "da65e386e2f756aca4a486852114b6e591ac2b05671c400d68028fa652f17ec9"
+    },
+    {
+      "path": "STATE.md",
+      "sha256": "216f3fe18488dc9aa716e090d457cef469ae665f55edd2ad0c8e11dec94818c4"
+    },
+    {
+      "path": "atlas/v/202612082107/current.json",
+      "sha256": "4f1ffb4fccd64beb38b2f11d65ef116566de2073cc20d0dc89073099a5b43005"
+    },
+    {
+      "path": "atlas/modules/202612120039-satnav-waypoint-map.js",
+      "sha256": "a84cb18ecf61ef203ca9ba00215c78de7f0a736f435019b7878ffe2c823f9d5c"
+    },
+    {
+      "path": "atlas/modules/202612120039-satnav-start-walk.js",
+      "sha256": "be7f079d97f9dac96b97b4614eefa74aca4285fe1e31f3075a348be9d58e1891"
+    }
+  ],
+  "checks": [
+    "node tools/twin/keys.mjs --check",
+    "node tools/proofs/202612120039-satnav-waypoint-map.proof.mjs",
+    "node tools/proofs/202612120039-satnav-start-walk.proof.mjs",
+    "node tools/ci/pr-gate.mjs --base origin/main"
+  ],
+  "boundaries": [
+    "Preview branch does not change the main pointer, shell, existing layers or workflow settings.",
+    "Walking candidate only; no driving coverage, no private access certification and no physical iPhone test.",
+    "If a formal release is merged, use rollback-generation.mjs against the actual release commit; do not guess a SHA."
+  ]
+}
