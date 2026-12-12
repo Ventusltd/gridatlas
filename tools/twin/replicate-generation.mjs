@@ -301,6 +301,13 @@ for (const c of own) {
     if(r.code!==0||!fs.existsSync(out)){R.fail(name,'classic steering rebuild failed: '+(r.stderr||r.stdout).trim().slice(0,220));continue;}
     same(name,out,c.file);
     if(sha256(fs.readFileSync(out))!==c.sha256) R.fail(name+' pin','rebuilt classic compass SHA differs');
+  } else if (G === '202612121038' && c.id === 'satnav-start-walk') {
+    const source = 'atlas/modules/202612120950-satnav-start-walk.js';
+    if (sha256Of(source) !== 'b99632c5576d1738ee59b191758103a744567787db014fa247962fa245e1d45c') { R.fail(name,'predecessor hash mismatch'); continue; }
+    const input=fs.readFileSync(abs(source),'utf8');
+    const output=Buffer.from(input.replace('orient16-recovery-safe-testcode03.mjs','orient16-recovery-safe-rn16.mjs').replace('if(!recovery.snapshot().active)recovery.start();\n      recovery.ingest(sample);','if(!recovery.snapshot().active)recovery.start(sample);\n      else recovery.ingest(sample);'),'utf8');
+    const out=path.join(work,path.basename(c.file));fs.writeFileSync(out,output,{flag:'wx'});same(name,out,c.file);
+    if(sha256(output)!==c.sha256)R.fail(name+' pin','RN16 rebuild differs');
   } else if (G === '202612120950' && c.id === 'satnav-start-walk') {
     const source = 'atlas/modules/202612120208-satnav-start-walk.js';
     if (sha256Of(source) !== 'cb9b04dcda4f5a135ce73eefd7fef45fe59c5a4191318f7b4092381fddfb4dcd') { R.fail(name,'predecessor hash mismatch'); continue; }
